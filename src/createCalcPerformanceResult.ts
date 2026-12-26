@@ -55,19 +55,13 @@ export function createCalcPerformanceResult({
 function createCalcPerformanceValues<Value extends bigint | number>(
   values: Value[],
 ): CalcPerformanceValues<Value> {
-  const absoluteDiff =
-    values.length > 1
-      ? values.slice(1).map(o => Number(o) - Number(values[0]))
-      : void 0
-
-  const relativeDiff =
-    absoluteDiff != null && absoluteDiff.length > 1 && absoluteDiff[0] > 0
-      ? absoluteDiff.slice(1).map(o => o / absoluteDiff[0])
-      : void 0
-
+  const diffs = values.slice(1).map(o => Number(o) - Number(values[0]))
   return {
     values,
-    absoluteDiff,
-    relativeDiff,
+    absoluteDiff: diffs.length > 0 ? diffs : undefined,
+    relativeDiff:
+      diffs.length > 1 && diffs[0] > 0
+        ? diffs.slice(1).map(o => o / diffs[0])
+        : undefined,
   }
 }

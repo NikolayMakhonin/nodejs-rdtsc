@@ -14,6 +14,11 @@ const FILES = [
   'src/measureGcCyclesPerByte.*',
   'src/runInRealtimePriority.*',
   'src/rdtscNative.*',
+  'src/rdtscDefault.*',
+  'src/gcToolsDefault.*',
+  'src/validateCalcPerformanceArgs.*',
+  'src/createCalcPerformanceResult.*',
+  'src/getGcToolsNative.*',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = ['**/*.{test,node,browser}.ts', '**/-test/**/*.ts']

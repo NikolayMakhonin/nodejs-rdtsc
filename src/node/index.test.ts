@@ -4,6 +4,7 @@ import {
   calcPerformanceAsync,
   isGcToolsSupported,
   rdtsc,
+  rdtscJs,
   type CalcPerformanceResult,
 } from '.'
 import { describe, it } from 'vitest'
@@ -65,6 +66,16 @@ describe('All tests', () => {
         funcs: null!,
       })
     }, Error)
+    for (const counter of [rdtscNative, rdtscJs]) {
+      assert.throws(() => {
+        calcPerformance({
+          rdtsc: counter,
+          time: 1000,
+          timeGc: null,
+          funcs: [],
+        })
+      }, Error)
+    }
     assert.throws(() => {
       calcPerformance({
         rdtsc: rdtscNative,

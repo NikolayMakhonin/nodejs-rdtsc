@@ -13,18 +13,14 @@ import {
   youngGcCount,
 } from './binding'
 
-type GcRun = (options: { type: 'minor' }) => void
-
 let gcTools: undefined | GcTools
 
 /**
- * Returns the functions for measuring garbage collection in Node, created on the first call, which throws where
- * this Node cannot provide them
+ * Returns the functions for measuring garbage collection in Node.js. The first call creates them. For this, it turns
+ * on the flag --expose-gc of the whole process, and it throws if this Node.js cannot provide them
  */
 export function getGcToolsNative(): GcTools {
-  if (gcTools === void 0) {
-    gcTools = createGcToolsNative()
-  }
+  gcTools ??= createGcToolsNative()
   return gcTools
 }
 
@@ -43,19 +39,17 @@ function createGcToolsNative(): GcTools {
     }
   }
 
-  let cyclesPerByte: null | number = null
+  let cyclesPerByte: undefined | number
 
   // Measured once, because it takes some tenths of a second, and one price makes the results of a thread comparable
   function getCyclesPerByte(): number {
-    if (cyclesPerByte == null) {
-      cyclesPerByte = measureGcCyclesPerByte({
-        collectYoungGeneration,
-        bytesMark,
-        allocatedBytesSinceMark,
-        gcLastCycles,
-        youngGcCount,
-      })
-    }
+    cyclesPerByte ??= measureGcCyclesPerByte({
+      collectYoungGeneration,
+      bytesMark,
+      allocatedBytesSinceMark,
+      gcLastCycles,
+      youngGcCount,
+    })
     return cyclesPerByte
   }
 
@@ -72,15 +66,7 @@ function createGcToolsNative(): GcTools {
 
 // A library cannot require starting Node with --expose-gc, so the flag is set here. The gc function appears only
 // in contexts created after that, so a new vm context is created to get it
-function exposeGc(): GcRun {
+function exposeGc(): NodeJS.GCFunction {
   v8.setFlagsFromString('--expose-gc')
-  const gc: null | GcRun = vm.runInNewContext(
-    "typeof gc === 'function' ? gc : null",
-  )
-  if (gc == null) {
-    throw new Error(
-      "[exposeGc] no gc function after v8.setFlagsFromString('--expose-gc')",
-    )
-  }
-  return gc
+  return vm.runInNewContext('gc') as NodeJS.GCFunction
 }

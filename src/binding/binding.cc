@@ -7,12 +7,11 @@
 #include <cstring>
 #include <string>
 #include <vector>
-#include "cycleclock.h"
+#include "readCounter.h"
 
 using namespace v8;
-using namespace benchmark::cycleclock;
 
-namespace nodejsRdtsc{
+namespace {
 	// JavaScript gets the error when the calling function returns, so that function has to return right after this call
 	void throwError(Isolate* isolate, const char* functionName, const std::string& message) {
 		std::string text = std::string("[") + functionName + "] " + message;
@@ -20,7 +19,7 @@ namespace nodejsRdtsc{
 	}
 
 	void rdtsc(const FunctionCallbackInfo<Value>& args) {
-		args.GetReturnValue().Set(BigInt::New(args.GetIsolate(), Now()));
+		args.GetReturnValue().Set(BigInt::NewFromUnsigned(args.GetIsolate(), readCounter()));
 	}
 
 	// The variables of this file are thread_local, so that each thread has its own copy: worker threads load this same
@@ -68,12 +67,12 @@ namespace nodejsRdtsc{
 	void mark0(const FunctionCallbackInfo<Value>& args) {
 		marks.mark0GcCycles = marks.gcCycles;
 		// Read last, so that the rest of this function does not count as time of the call
-		marks.mark0Cycles = Now();
+		marks.mark0Cycles = readCounter();
 	}
 
 	void mark1(const FunctionCallbackInfo<Value>& args) {
 		// Read first, so that the rest of this function does not count as time of the call
-		uint64_t mark1Cycles = Now();
+		uint64_t mark1Cycles = readCounter();
 		if (marks.funcsCount == 0) {
 			throwError(args.GetIsolate(), "mark1", "init has not been called in this thread");
 			return;
@@ -230,7 +229,7 @@ namespace nodejsRdtsc{
 	void gcPrologue(Isolate* isolate, GCType type, GCCallbackFlags flags) {
 		// Read first: reading the heap statistics below also takes time, and mark1 must subtract that time
 		// from the call too
-		gcStartCycles = Now();
+		gcStartCycles = readCounter();
 		usedBytesBeforeGc = getUsedBytes(isolate);
 	}
 
@@ -253,7 +252,7 @@ namespace nodejsRdtsc{
 				hasUncountableGc = true;
 			}
 		}
-		gcLastCycles = Now() - gcStartCycles;
+		gcLastCycles = readCounter() - gcStartCycles;
 		marks.gcCycles += gcLastCycles;
 	}
 
@@ -363,25 +362,26 @@ namespace nodejsRdtsc{
 		args.GetReturnValue().Set(youngGcCount);
 	}
 
-	// Unlike NODE_MODULE(), this macro lets worker threads load the binding too
-	// docs: https://nodejs.org/api/addons.html#worker-support
-	NODE_MODULE_INIT() {
-		NODE_SET_METHOD(exports, "init", init);
-		NODE_SET_METHOD(exports, "mark0", mark0);
-		NODE_SET_METHOD(exports, "mark1", mark1);
-		NODE_SET_METHOD(exports, "minCycles", minCycles);
-		NODE_SET_METHOD(exports, "rdtsc", rdtsc);
-		NODE_SET_METHOD(exports, "getThreadPriority", getThreadPriority);
-		NODE_SET_METHOD(exports, "setThreadPriority", setThreadPriority);
-		NODE_SET_METHOD(exports, "getProcessPriority", getProcessPriority);
-		NODE_SET_METHOD(exports, "setProcessPriority", setProcessPriority);
-		NODE_SET_METHOD(exports, "addGcCallbacks", addGcCallbacks);
-		NODE_SET_METHOD(exports, "bytesMark", bytesMark);
-		NODE_SET_METHOD(exports, "allocatedBytesSinceMark", allocatedBytesSinceMark);
-		NODE_SET_METHOD(exports, "promotedBytesSinceMark", promotedBytesSinceMark);
-		NODE_SET_METHOD(exports, "allocatedInOldGenerationBytesSinceMark", allocatedInOldGenerationBytesSinceMark);
-		NODE_SET_METHOD(exports, "fullGcCount", getFullGcCount);
-		NODE_SET_METHOD(exports, "gcLastCycles", getGcLastCycles);
-		NODE_SET_METHOD(exports, "youngGcCount", getYoungGcCount);
-	}
+}
+
+// Unlike NODE_MODULE(), this macro lets worker threads load the binding too
+// docs: https://nodejs.org/api/addons.html#worker-support
+NODE_MODULE_INIT() {
+	NODE_SET_METHOD(exports, "init", init);
+	NODE_SET_METHOD(exports, "mark0", mark0);
+	NODE_SET_METHOD(exports, "mark1", mark1);
+	NODE_SET_METHOD(exports, "minCycles", minCycles);
+	NODE_SET_METHOD(exports, "rdtsc", rdtsc);
+	NODE_SET_METHOD(exports, "getThreadPriority", getThreadPriority);
+	NODE_SET_METHOD(exports, "setThreadPriority", setThreadPriority);
+	NODE_SET_METHOD(exports, "getProcessPriority", getProcessPriority);
+	NODE_SET_METHOD(exports, "setProcessPriority", setProcessPriority);
+	NODE_SET_METHOD(exports, "addGcCallbacks", addGcCallbacks);
+	NODE_SET_METHOD(exports, "bytesMark", bytesMark);
+	NODE_SET_METHOD(exports, "allocatedBytesSinceMark", allocatedBytesSinceMark);
+	NODE_SET_METHOD(exports, "promotedBytesSinceMark", promotedBytesSinceMark);
+	NODE_SET_METHOD(exports, "allocatedInOldGenerationBytesSinceMark", allocatedInOldGenerationBytesSinceMark);
+	NODE_SET_METHOD(exports, "fullGcCount", getFullGcCount);
+	NODE_SET_METHOD(exports, "gcLastCycles", getGcLastCycles);
+	NODE_SET_METHOD(exports, "youngGcCount", getYoungGcCount);
 }

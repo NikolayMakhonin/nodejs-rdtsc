@@ -18,7 +18,7 @@ Notice: measure in one thread at a time: threads that measure in parallel take t
 
 # Verified environments
 
-Each major version is checked by its tests in the environments below; browsers are not checked. Older environments are not supported. When a newer Node needs changes in rdtsc, its major version grows
+Each major version is checked by its tests in the environments below; browsers are not checked. Older environments are not supported, and the install fails on processors other than x86 and 64-bit ARM. When a newer Node needs changes in rdtsc, its major version grows
 
 - rdtsc 6: Node 22 (V8 12.4) on Linux, Windows, and macOS, each on x64 and arm64
 
