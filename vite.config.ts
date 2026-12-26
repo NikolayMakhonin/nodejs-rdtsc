@@ -1,23 +1,23 @@
 import { configDefaults, defineConfig } from 'vitest/config'
-import dts from 'vite-plugin-dts'
 import { builtinModules } from 'module'
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [
-    dts({
-      include: ['src/**/*.ts'],
-      exclude: [
-        '**/*.{test,node,browser,chrome,perf,manual,stress,api,e2e}.ts',
-        '**/-test/**',
-      ],
-      // The declarations keep the layout of src, where the types of package.json point: dist/node/index.d.ts, etc.
-      // Without it, TypeScript writes them relative to the common folder of all files of tsconfig.json, which also lists
-      // the configs of the project root, and they land in dist/src
-      compilerOptions: {
-        rootDir: 'src',
-      },
-      staticImport: true,
-    }),
+    // The dts plugin works exclusively in builds, while its import would slow down every run of vitest
+    command === 'build' &&
+      import('vite-plugin-dts').then(({ default: dts }) =>
+        dts({
+          include: ['src/**/*.ts'],
+          exclude: ['**/*.{test,node,browser}.ts', '**/-test/**'],
+          // The declarations keep the layout of src, where the types of package.json point: dist/node/index.d.ts, etc.
+          // Without it, TypeScript writes them relative to the common folder of all files of tsconfig.json, which also
+          // lists the configs of the project root, and they land in dist/src
+          compilerOptions: {
+            rootDir: 'src',
+          },
+          staticImport: true,
+        }),
+      ),
   ],
   build: {
     lib: {
@@ -39,6 +39,8 @@ export default defineConfig({
         {
           format: 'cjs',
           entryFileNames: '[name].cjs',
+          // Without it, the cjs build runs in sloppy mode, while src and its tests run in strict mode
+          strict: true,
         },
       ],
     },
@@ -49,9 +51,7 @@ export default defineConfig({
     outDir: 'dist',
   },
   test: {
-    include: [
-      '**/*.{test,node,browser,chrome,perf,manual,stress,api,e2e}.{js,ts}',
-    ],
+    include: ['**/*.{test,node,browser}.{js,ts}'],
     exclude: [
       ...configDefaults.exclude,
       '**/{tmp,temp,-tmp,-temp}/**',
@@ -63,12 +63,12 @@ export default defineConfig({
     fileParallelism: false,
     coverage: {
       provider: 'v8',
-      include: ['src/**'],
+      // The other files of src are the C++ code of the binding, which the coverage cannot parse
+      include: ['src/**/*.ts'],
       exclude: ['**/{tmp,temp,-tmp,-temp}/**'],
-      reportsDirectory: 'tmp/coverage',
       clean: true,
       cleanOnRerun: true,
       reportOnFailure: true,
     },
   },
-})
+}))

@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "rules": {
+    // The same two measures are checked by ESLint `complexity` (limit 10) and Sonar `cognitive-complexity`
+    // (limit 15) of eslint.config.new.mjs, in the IDE and at commit; `fallow health --max-crap 1 --complexity`
+    // still lists both numbers of every function, its cognitive one higher by the `||` and `??` chains that Sonar
+    // does not count
+    "complexity-cyclomatic": "off",
+    "complexity-cognitive": "off"
+  },
+  "duplicates": {
+    // Each perf test copies the template of the perf test of ai/project/base/docs/Code_Optimization_Workflow.md.
+    // So the perf tests of two functions with the same signature differ in their inputs and names alone.
+    // A function shared by them would tie the perf tests of two modules together
+    "ignore": ["**/*.perf.node.ts"]
+  },
+  // Loaded exclusively by its path in mutation.runnerConfig, which the dead-code analysis does not count as a use
+  "supportEntry": ["vite.mutation.ts"],
+  "mutation": {
+    "runnerConfig": "vite.mutation.ts",
+    // The tests measure time, and a measurement runs at the realtime priority of Windows, above the threads that handle
+    // the mouse and the keyboard. By default, half as many processes run at once as the computer has logical cores. Their
+    // measurements would slow each other down, and they can make the computer unresponsive
+    // see: https://learn.microsoft.com/en-us/windows/win32/procthread/scheduling-priorities
+    "concurrency": 1
+  }
+}

@@ -1,5 +1,5 @@
 export function objectToString(obj: unknown): string {
-  return JSON.stringify(obj, (key, value) => {
+  return JSON.stringify(obj, (_key, value) => {
     if (typeof value === 'bigint') {
       return value + 'n'
     }

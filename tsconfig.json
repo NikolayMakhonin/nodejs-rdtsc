@@ -1,18 +1,63 @@
 {
-  "include": ["src/**/*", "vite.config.ts", "vite.projects.ts"],
-  "exclude": ["node_modules/**/*", "dist/**/*"],
+  "include": [
+    "./vite.config.ts",
+    "./vite.projects.ts",
+    "./vite.mutation.ts",
+    "./src/**/*.ts",
+    "./tools/**/*.ts"
+  ],
+  // Temporary files of experiments among the sources, which need not compile
+  "exclude": ["**/temp/**", "**/tmp/**", "**/-temp/**", "**/-tmp/**"],
   "compilerOptions": {
-    "target": "esnext",
-    "module": "esnext",
+    // Vite compiles each file alone, so tsc reports code that needs other files to compile,
+    // such as a re-export of a type without type
     "isolatedModules": true,
-    "esModuleInterop": true,
-    "resolveJsonModule": true,
+    // Packages resolve through their exports, as in Vite
     "moduleResolution": "bundler",
-    "allowSyntheticDefaultImports": true,
-    "strictNullChecks": true,
+    // The bundler resolution requires an ES module kind (TS5095)
+    "module": "esnext",
+    // Vite lowers the syntax to the target of vite.config.ts, so tsc accepts the newest one
+    "target": "esnext",
+    // tsc only checks the types. Without noEmit, a run of tsc writes .js and .d.ts files next to the sources.
+    // Vite builds the code, and vite-plugin-dts overrides noEmit for the declarations
+    "noEmit": true,
+    // With noEmit, tsc then reports the errors of declaration emit, which the build of vite-plugin-dts would hit
+    "declaration": true,
+    // The code types an absent value as null | T, as ai/project/base/docs/rules/code/TypeScript/rules/lib.md requires.
+    // Without strictNullChecks, such a type means T
+    "strict": true,
+    // Each of these reports code that does something else than it seems to: code that never runs, a case that falls
+    // through into the next one, a method that replaces the one of a base class, a path of a function that returns
+    // nothing, and a name that nothing uses
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    // An import without the word type then always loads its module, so the imports show which modules run
+    "verbatimModuleSyntax": true,
+    // Left off, because the enums ThreadPriority and ProcessPriority are a part of the public contract:
+    // - erasableSyntaxOnly rejects enums, for which TypeScript adds code of its own
+    // Left off, each because it prevents no error of this project:
+    // - noUncheckedIndexedAccess makes every arr[i] of an index loop possibly undefined, so the code gets a ! there,
+    //   which defeats the check, or a check in hot code
+    // - exactOptionalPropertyTypes forbids an explicit undefined in an optional property, while the project treats a
+    //   missing value, undefined, and null alike through != null
+    // - isolatedDeclarations requires a written type on every export, so that tools without the type checker can write
+    //   .d.ts files, while vite-plugin-dts writes them with the type checker, and the JavaScript stays the same
+    // - noPropertyAccessFromIndexSignature forces o['x'] in place of o.x on a type with an index signature, which
+    //   accepts every key in both forms
+
+    // The declarations of @flemist/pairing-heap 1.0.0 import a missing ./test/object-pool, and those of playwright-core
+    // 1.57.0 declare namespaces by the keyword module, which TypeScript 7 rejects
     "skipLibCheck": true,
-    "newLine": "LF",
+    // The types of the API of Node.js (fs, path, process, etc), which the code for Node.js uses. TypeScript 6 loads
+    // no package of types by itself
     "types": ["node"],
-    "lib": ["DOM", "ESNext"]
+    // Without DOM, tsc reports a variable that nothing declares also when a global of browsers has its name, such as
+    // name or status. The code for browsers uses only performance, which the types of Node.js declare too
+    "lib": ["ESNext"]
   }
 }

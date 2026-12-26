@@ -1,4 +1,5 @@
 // noinspection ES6TopLevelAwaitExpression
+// Node.js runs this .mjs file as an ES module, where await at the top level is valid
 // Skip Husky install in production and CI
 // !! If you use docker, you should add CI=true to your docker file
 

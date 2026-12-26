@@ -1,6 +1,5 @@
 // docs: https://prettier.io/docs/en/options
 
-/** @type {import('prettier').Config} */
 const config = {
   semi: false,
   singleQuote: true,
@@ -9,6 +8,7 @@ const config = {
   bracketSpacing: true,
   bracketSameLine: false,
   arrowParens: 'avoid',
+  htmlWhitespaceSensitivity: 'strict',
 }
 
 export default config

@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="EslintConfiguration">
-    <files-pattern 
-value="{**/*,*}.{js,cjs,mjs,ts,jsx,tsx,html,vue,svelte}" 
-/>
+    <custom-configuration-file used="true" path="$PROJECT_DIR$/eslint.config.ide.mjs" />
+    <files-pattern value="{**/*,*}.{cjs,mjs,js,ts,jsx,tsx,html,vue,json,jsonc,json5,svelte}" />
   </component>
 </project>

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { execFile } from 'child_process'
 import * as fs from 'fs'
 import { createRequire } from 'module'
@@ -8,7 +8,7 @@ import { promisify } from 'util'
 
 const execFileAsync = promisify(execFile)
 
-const OUT_DIR = path.resolve('-tmp/-test/build')
+const OUT_DIR = path.resolve('-tmp/-test/build', String(process.pid))
 const VITE_CLI = path.resolve('node_modules/vite/bin/vite.js')
 const ENTRIES = ['common', 'node', 'browser']
 
@@ -44,6 +44,10 @@ describe('build', { timeout: 2 * 60 * 1000 }, () => {
     2 * 60 * 1000,
   )
 
+  afterAll(async () => {
+    await fs.promises.rm(OUT_DIR, { recursive: true, force: true })
+  })
+
   it('cjs and esm entries export the same names', async () => {
     const require = createRequire(import.meta.url)
     for (let i = 0; i < ENTRIES.length; i++) {
@@ -64,6 +68,23 @@ describe('build', { timeout: 2 * 60 * 1000 }, () => {
     for (let i = 0; i < ENTRIES.length; i++) {
       await fs.promises.stat(path.join(OUT_DIR, ENTRIES[i], 'index.d.ts'))
     }
+  })
+
+  it('every cjs file runs in strict mode, as the ES modules of its source do', async () => {
+    const files = await fs.promises.readdir(OUT_DIR, { recursive: true })
+    const filesCjs = files.filter(o => /\.c?js$/.test(o))
+    expect(filesCjs.length).toBeGreaterThanOrEqual(ENTRIES.length)
+    const sloppyFiles: string[] = []
+    for (let i = 0; i < filesCjs.length; i++) {
+      const code = await fs.promises.readFile(
+        path.join(OUT_DIR, filesCjs[i]),
+        'utf8',
+      )
+      if (!code.startsWith('"use strict";')) {
+        sloppyFiles.push(filesCjs[i])
+      }
+    }
+    expect(sloppyFiles).toEqual([])
   })
 
   it('cjs node entry loads the binding and measures with it', async () => {

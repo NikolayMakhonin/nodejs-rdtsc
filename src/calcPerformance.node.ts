@@ -12,8 +12,7 @@ import { youngGenerationCapacity } from './binding'
 import { setRdtscDefault } from './rdtscDefault'
 
 // Holds the last created object, so that V8 cannot remove the allocations as unused
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- false report: the writes keep the allocations and the last object alive, nothing has to read them
-let sink: unknown = null
+const sink: { value: unknown } = { value: null }
 
 describe('rdtsc > calcPerformance', () => {
   beforeAll(() => {
@@ -145,7 +144,7 @@ describe('rdtsc > calcPerformance', () => {
         () => {
           // V8 creates the string of a fractional number directly in the old generation. If uncollectedBytes
           // counted it, uncollectedBytes would be larger than allocatedBytes
-          sink = Math.random() + ''
+          sink.value = Math.random() + ''
         },
       ],
     })
@@ -262,6 +261,6 @@ describe('rdtsc > calcPerformance', () => {
 
 function createObjects(count: number): void {
   for (let i = 0; i < count; i++) {
-    sink = { value: i }
+    sink.value = { value: i }
   }
 }
