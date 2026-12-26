@@ -254,8 +254,8 @@ namespace nodejsRdtsc{
 		}
 		else {
 			youngGcCount++;
-			// The counters model the scavenger. Under the young mark-sweep of V8 (--minor-ms), by measurement, the
-			// uncollected bytes read 0 for kept arrays, and new_space has no two halves for youngGenerationCapacity
+			// The counters model the scavenger. Under the young mark-sweep of V8 (--minor-ms), the uncollected bytes read 0
+			// for kept arrays, by measurement
 			if (type != kGCTypeScavenge) {
 				recordUnexpectedGc("V8 collected the young generation by its young mark-sweep, as with --minor-ms;"
 					" the byte counters support exclusively the scavenger");
@@ -375,14 +375,6 @@ namespace nodejsRdtsc{
 		args.GetReturnValue().Set(getAllocatedInOldGenerationBytes(args.GetIsolate()) - allocatedInOldGenerationBytesMarkValue);
 	}
 
-	void youngGenerationCapacity(const FunctionCallbackInfo<Value>& args) {
-		HeapSpaceStatistics statistics;
-		args.GetIsolate()->GetHeapSpaceStatistics(&statistics, newSpaceIndex);
-		// new_space has two halves: new objects fill one half, and a young collection copies the live objects into
-		// the other. So a young collection starts when half of new_space is full
-		args.GetReturnValue().Set(static_cast<double>(statistics.space_size() / 2));
-	}
-
 	void _gcLastCycles(const FunctionCallbackInfo<Value>& args) {
 		args.GetReturnValue().Set(static_cast<double>(gcLastCycles));
 	}
@@ -415,7 +407,6 @@ namespace nodejsRdtsc{
 		NODE_SET_METHOD(exports, "addGcCallbacks", addGcCallbacks);
 		NODE_SET_METHOD(exports, "bytesMark", bytesMark);
 		NODE_SET_METHOD(exports, "allocatedBytesSinceMark", allocatedBytesSinceMark);
-		NODE_SET_METHOD(exports, "youngGenerationCapacity", youngGenerationCapacity);
 		NODE_SET_METHOD(exports, "gcLastCycles", _gcLastCycles);
 		NODE_SET_METHOD(exports, "promotedBytesSinceMark", promotedBytesSinceMark);
 		NODE_SET_METHOD(exports, "allocatedInOldGenerationBytesSinceMark", allocatedInOldGenerationBytesSinceMark);

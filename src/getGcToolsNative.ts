@@ -1,13 +1,12 @@
 import * as v8 from 'v8'
 import * as vm from 'vm'
 import type { GcTools } from './types'
-import { createCyclesPerByteGetter } from './createCyclesPerByteGetter'
+import { measureGcCyclesPerByte } from './measureGcCyclesPerByte'
 import {
   addGcCallbacks,
   bytesMark,
   allocatedBytesSinceMark,
   gcLastCycles,
-  youngGenerationCapacity,
   promotedBytesSinceMark,
   allocatedInOldGenerationBytesSinceMark,
   fullGcCount,
@@ -44,13 +43,26 @@ function createGcToolsNative(): GcTools {
     }
   }
 
+  let cyclesPerByte: null | number = null
+
+  // Measured once, because it takes some tenths of a second, and one price makes the results of a thread comparable
+  function getCyclesPerByte(): number {
+    if (cyclesPerByte == null) {
+      cyclesPerByte = measureGcCyclesPerByte({
+        collectYoungGeneration,
+        bytesMark,
+        allocatedBytesSinceMark,
+        gcLastCycles,
+        youngGcCount,
+      })
+    }
+    return cyclesPerByte
+  }
+
   return {
     bytesMark,
     allocatedBytesSinceMark,
-    getCyclesPerByte: createCyclesPerByteGetter(
-      () => measureYoungGcCycles(collectYoungGeneration),
-      youngGenerationCapacity,
-    ),
+    getCyclesPerByte,
     collectYoungGeneration,
     promotedBytesSinceMark,
     allocatedInOldGenerationBytesSinceMark,
@@ -71,20 +83,4 @@ function exposeGc(): GcRun {
     )
   }
   return gc
-}
-
-// Forces young collections in a row. After the first ones there is almost nothing left to copy, so the shortest
-// one shows the fixed cost of every young collection; taking the shortest also drops interruptions of the thread
-function measureYoungGcCycles(collectYoungGeneration: () => void): number {
-  // On a busy machine the minimum still dropped between 50 and 100 collections, by measurement
-  const COLLECTIONS_COUNT = 100
-  let minCycles = Infinity
-  for (let i = 0; i < COLLECTIONS_COUNT; i++) {
-    collectYoungGeneration()
-    const cycles = gcLastCycles()
-    if (cycles < minCycles) {
-      minCycles = cycles
-    }
-  }
-  return minCycles
 }

@@ -19,7 +19,10 @@ export type GcTools = {
   bytesMark: () => void
   /** Bytes allocated in the young generation since bytesMark, including those that collections already removed */
   allocatedBytesSinceMark: () => number
-  /** Cycles of young garbage collection per allocated byte */
+  /**
+   * Cycles of young garbage collection per allocated byte. The first call measures them, which takes some tenths of a
+   * second, and every later call returns the same value
+   */
   getCyclesPerByte: () => number
   /** Runs a young garbage collection; throws if none ran */
   collectYoungGeneration: () => void
@@ -46,8 +49,8 @@ export type CalcPerformanceArgs = {
    * value that two of its checks in a row read is kept.
    * null: memory is not measured, and gc of the result is null.
    * calcPerformance throws where it cannot trust a value of the memory, instead of giving it.
-   * The first call with timeGc also measures the cost of a young garbage collection, and measures it again
-   * after V8 changes the size of the young generation.
+   * The first call with timeGc in a thread also measures cyclesPerByte of the result, which takes some tenths of a
+   * second more.
    * In Node the first call with timeGc runs v8.setFlagsFromString('--expose-gc') for the whole process, to be able
    * to force collections; after that the global gc function exists in every new vm context
    */
@@ -109,6 +112,11 @@ export type CalcPerformanceGc = {
    * check of the function
    */
   allocatedInOldGenerationBytes: CalcPerformanceValues<number>
-  /** Cost of young garbage collection per allocated byte, in cycles */
+  /**
+   * Cost of young garbage collection per allocated byte, in cycles, in a program that has created many objects for some
+   * seconds. V8 has then grown the young generation to its full size, 16 MB by default. Before that, V8 collects more
+   * often, so a byte costs more. At the smallest size, 1 MB, it costs 5 to 12 times as much, by measurement. All results
+   * of a thread have the same value
+   */
   cyclesPerByte: number
 }

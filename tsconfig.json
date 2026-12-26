@@ -38,8 +38,9 @@
     "noUnusedParameters": true,
     // An import without the word type then always loads its module, so the imports show which modules run
     "verbatimModuleSyntax": true,
-    // Left off, because the enums ThreadPriority and ProcessPriority are a part of the public contract:
-    // - erasableSyntaxOnly rejects enums, for which TypeScript adds code of its own
+    // Rejects enums and the other syntax for which TypeScript adds code of its own, by
+    // ai/project/base/docs/rules/code/TypeScript/rules/lib.md. An enum also accepts every value of the type number
+    "erasableSyntaxOnly": true,
     // Left off, each because it prevents no error of this project:
     // - noUncheckedIndexedAccess makes every arr[i] of an index loop possibly undefined, so the code gets a ! there,
     //   which defeats the check, or a check in hot code

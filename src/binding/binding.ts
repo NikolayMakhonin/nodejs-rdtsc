@@ -1,24 +1,28 @@
 import { createRequire } from 'module'
 import * as path from 'path'
 
-export enum ThreadPriority {
-  Idle = -15,
-  Lowest = -2,
-  BelowNormal = -1,
-  Normal = 0,
-  AboveNormal = 1,
-  Highest = 2,
-  Realtime = 15, // THREAD_PRIORITY_TIME_CRITICAL
-}
+export type ThreadPriority = EnumOf<typeof ThreadPriority>
+export const ThreadPriority = {
+  Idle: -15,
+  Lowest: -2,
+  BelowNormal: -1,
+  Normal: 0,
+  AboveNormal: 1,
+  Highest: 2,
+  Realtime: 15, // THREAD_PRIORITY_TIME_CRITICAL
+} as const
 
-export enum ProcessPriority {
-  Idle = 0x00000040, // IDLE_PRIORITY_CLASS
-  BelowNormal = 0x00004000, // BELOW_NORMAL_PRIORITY_CLASS
-  Normal = 0x00000020, // NORMAL_PRIORITY_CLASS
-  AboveNormal = 0x00008000, // ABOVE_NORMAL_PRIORITY_CLASS
-  Highest = 0x00000080, // HIGH_PRIORITY_CLASS
-  Realtime = 0x00000100, // REALTIME_PRIORITY_CLASS
-}
+export type ProcessPriority = EnumOf<typeof ProcessPriority>
+export const ProcessPriority = {
+  Idle: 0x00000040, // IDLE_PRIORITY_CLASS
+  BelowNormal: 0x00004000, // BELOW_NORMAL_PRIORITY_CLASS
+  Normal: 0x00000020, // NORMAL_PRIORITY_CLASS
+  AboveNormal: 0x00008000, // ABOVE_NORMAL_PRIORITY_CLASS
+  Highest: 0x00000080, // HIGH_PRIORITY_CLASS
+  Realtime: 0x00000100, // REALTIME_PRIORITY_CLASS
+} as const
+
+type EnumOf<T> = T[keyof T]
 
 declare type Binding = {
   init(funcsCount: number): void
@@ -49,8 +53,6 @@ declare type Binding = {
   bytesMark(): void
   /** Bytes allocated in the young generation since bytesMark, including those that collections already removed */
   allocatedBytesSinceMark(): number
-  /** Bytes of new objects after which a young collection starts */
-  youngGenerationCapacity(): number
   /** Cycles of the last garbage collection, by the same counter as rdtsc */
   gcLastCycles(): number
   /**

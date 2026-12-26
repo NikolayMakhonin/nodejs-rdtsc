@@ -29,6 +29,9 @@ rdtsc throws where it detects that something goes otherwise than in these enviro
 ```bash
 npm i rdtsc
 ```
+
+[Migration guide](MIGRATION.md) for updates to a new major version
+
 # Features
 
 ## RDTSC
@@ -50,7 +53,7 @@ With `timeGc`, it then calls each function between forced young collections for 
 - `allocatedBytes` - bytes that the call puts into the young generation
 - `uncollectedBytes` - the part of them that the young collections right after the call do not collect
 - `allocatedInOldGenerationBytes` - bytes that the call creates straight in the old generation, as V8 does with the strings of fractional numbers
-- `cyclesPerByte` - cycles that young collections take per byte of new objects, measured by forced young collections at the first call with `timeGc`, and again after V8 resizes the young generation
+- `cyclesPerByte` - cycles that young collections take per byte of new objects in a program that has created many objects for some seconds. V8 has then grown its young generation to the full size, 16 MB by default. Before that V8 collects more often, so a byte costs more: at the smallest size, 1 MB, 5 to 12 times as much, by measurement. The copying of objects that stay alive is not included, because it depends on the program. The first call with `timeGc` measures this value in some tenths of a second, and all results of a thread have the same one. Like the other cycles, it comes out higher on a computer that other programs keep busy
 - `memory` - `allocatedBytes` times `cyclesPerByte`: the cycles of the young collections that the call causes
 - `logic` - the cycles of the call itself, so that `cycles` is `logic` plus `memory`
 
@@ -118,26 +121,26 @@ calcPerformance({
 /*
 {
   calcInfo: {
-    iterationCycles: 299.7027986112038,
-    iterations: 8991960,
+    iterationCycles: 376.1875731346588,
+    iterations: 7164011,
     funcsCount: 3,
     testTime: 1000
   },
   cycles: {
-    values: [ 27n, 28n, 405n ],
-    absoluteDiff: [ 1, 378 ],
-    relativeDiff: [ 378 ]
+    values: [ 27n, 29n, 460n ],
+    absoluteDiff: [ 2, 433 ],
+    relativeDiff: [ 216.5 ]
   },
   gc: {
     logic: {
-      values: [ 27n, 27n, 405n ],
-      absoluteDiff: [ 0, 378 ],
+      values: [ 27n, 27n, 459n ],
+      absoluteDiff: [ 0, 432 ],
       relativeDiff: undefined
     },
     memory: {
-      values: [ 0n, 1n, 0n ],
-      absoluteDiff: [ 1, 0 ],
-      relativeDiff: [ 0 ]
+      values: [ 0n, 2n, 1n ],
+      absoluteDiff: [ 2, 1 ],
+      relativeDiff: [ 0.5 ]
     },
     allocatedBytes: {
       values: [ 0, 32, 16 ],
@@ -150,11 +153,11 @@ calcPerformance({
       relativeDiff: undefined
     },
     allocatedInOldGenerationBytes: {
-      values: [ 0, 0, 32 ],
-      absoluteDiff: [ 0, 32 ],
+      values: [ 0, 0, 40 ],
+      absoluteDiff: [ 0, 40 ],
       relativeDiff: undefined
     },
-    cyclesPerByte: 0.020495324248786622
+    cyclesPerByte: 0.0472061872078759
   }
 }
 */

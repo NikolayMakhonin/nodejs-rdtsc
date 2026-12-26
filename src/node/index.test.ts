@@ -178,9 +178,10 @@ describe('All tests', () => {
   it('setThreadPriority and setProcessPriority throw for a number that Windows refuses', () => {
     const previousThreadPriority = getThreadPriority()
     const previousProcessPriority = getProcessPriority()
-    const wrongThreadPriority: number = 100
+    // The types refuse such numbers, so only a cast brings them to the native code
+    const wrongThreadPriority = 100 as number as ThreadPriority
     // Windows reads a process priority by its bits, so it would take 100 for Idle (64), while 1 is the bit of none
-    const wrongProcessPriority: number = 1
+    const wrongProcessPriority = 1 as number as ProcessPriority
     if (isWin) {
       assert.throws(
         () => setThreadPriority(wrongThreadPriority),

@@ -12,12 +12,14 @@ import { getGcToolsNative } from './getGcToolsNative'
 describe('rdtsc > calcPerformance', () => {
   beforeAll(() => {
     setGcToolsDefault(getGcToolsNative)
+    // The first call with timeGc also measures cyclesPerByte, which takes some tenths of a second. It is done here, so
+    // that it does not count as time of a variant
+    getGcToolsNative().getCyclesPerByte()
   })
 
   // How much longer than time and timeGc a call may take: the memory measurement ends only after a whole round (at
-  // least two), the first measurement of cyclesPerByte forces 100 young collections, and the shared runners of the CI
-  // pause the thread. Together they took up to 165 ms on the macOS runners of the CI, while a regression that makes
-  // calls take seconds still fails
+  // least two), and the shared runners of the CI pause the thread. This took up to 165 ms on the macOS runners of the
+  // CI, while a regression that makes calls take seconds still fails
   const MAX_TIME_EXCESS = 1000
 
   const testVariants = createTestVariants(

@@ -8,7 +8,7 @@ import { rdtscNative } from './rdtscNative'
 import { rdtscJs } from './rdtscJs'
 import { setGcToolsDefault } from './gcToolsDefault'
 import { getGcToolsNative } from './getGcToolsNative'
-import { youngGenerationCapacity } from './binding'
+import { youngGcCount } from './binding'
 import { setRdtscDefault } from './rdtscDefault'
 
 // Holds the last created object, so that V8 cannot remove the allocations as unused
@@ -78,6 +78,20 @@ describe('rdtsc > calcPerformance', () => {
     )
   })
 
+  it('cyclesPerByte is the same in every result', () => {
+    function measure(): number {
+      const result = calcPerformance({
+        rdtsc: rdtscNative,
+        time: 1,
+        timeGc: 1,
+        funcs: [() => {}],
+      })
+      assert.ok(result.gc, objectToString(result))
+      return result.gc.cyclesPerByte
+    }
+    assert.strictEqual(measure(), measure())
+  })
+
   it('allocatedBytes count what collections inside a call take out of the young generation', () => {
     const result = calcPerformance({
       rdtsc: rdtscNative,
@@ -94,10 +108,12 @@ describe('rdtsc > calcPerformance', () => {
     })
     assert.ok(result.gc, objectToString(result))
     const bytes = result.gc.allocatedBytes.values
-    // A million objects take more than the young generation holds, so collections run inside every call
-    assert.ok(bytes[1] > youngGenerationCapacity(), objectToString(result))
     // Ten times as many of the same objects take ten times as many bytes
     assert.ok(Math.abs(bytes[1] / bytes[0] - 10) < 0.5, objectToString(result))
+    // The young generation does not hold a million objects, so collections run inside every call of the second function
+    const collectionsCountBefore = youngGcCount()
+    createObjects(1000000)
+    assert.ok(youngGcCount() > collectionsCountBefore)
   })
 
   it('uncollectedBytes count what a call leaves in use', () => {
