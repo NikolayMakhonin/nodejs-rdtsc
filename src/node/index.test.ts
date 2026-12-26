@@ -175,6 +175,30 @@ describe('All tests', () => {
     }
   })
 
+  it('setThreadPriority and setProcessPriority throw for a number that Windows refuses', () => {
+    const previousThreadPriority = getThreadPriority()
+    const previousProcessPriority = getProcessPriority()
+    const wrongThreadPriority: number = 100
+    // Windows reads a process priority by its bits, so it would take 100 for Idle (64), while 1 is the bit of none
+    const wrongProcessPriority: number = 1
+    if (isWin) {
+      assert.throws(
+        () => setThreadPriority(wrongThreadPriority),
+        /\[setThreadPriority\] Windows refused the priority \(100\)/,
+      )
+      assert.throws(
+        () => setProcessPriority(wrongProcessPriority),
+        /\[setProcessPriority\] Windows refused the priority \(1\)/,
+      )
+    } else {
+      // Outside of Windows both do nothing
+      assert.strictEqual(setThreadPriority(wrongThreadPriority), void 0)
+      assert.strictEqual(setProcessPriority(wrongProcessPriority), void 0)
+    }
+    assert.strictEqual(getThreadPriority(), previousThreadPriority)
+    assert.strictEqual(getProcessPriority(), previousProcessPriority)
+  })
+
   it('throw catch', () => {
     function testErrorFunc() {
       throw new Error('test error')

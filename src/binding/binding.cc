@@ -83,6 +83,18 @@ namespace nodejsRdtsc{
 		args.GetReturnValue().Set(result);
 	}
 
+	#ifdef _WIN32
+		// Without this error, the caller would go on at the old priority and never learn that Windows refused the new one
+		void throwPriorityRefused(Isolate* isolate, const char* functionName, int priority) {
+			// Read first, because every other call of Windows can replace it
+			DWORD errorCode = GetLastError();
+			std::string message = std::string("[") + functionName + "] Windows refused the priority ("
+				+ std::to_string(priority) + "); error code: " + std::to_string(errorCode);
+			isolate->ThrowException(Exception::Error(
+				String::NewFromUtf8(isolate, message.c_str(), NewStringType::kNormal).ToLocalChecked()));
+		}
+	#endif
+
 	void setThreadPriority(const FunctionCallbackInfo<Value>& args) {
 		Isolate* isolate = args.GetIsolate();
 
@@ -99,7 +111,10 @@ namespace nodejsRdtsc{
 		#ifdef _WIN32
 			int priority = args[0].As<Number>()->Value();
 			int previousPriority = GetThreadPriority(GetCurrentThread());
-			SetThreadPriority(GetCurrentThread(), priority);
+			if (!SetThreadPriority(GetCurrentThread(), priority)) {
+				throwPriorityRefused(isolate, "setThreadPriority", priority);
+				return;
+			}
 			args.GetReturnValue().Set(Number::New(isolate, previousPriority));
 		#endif
 	}
@@ -129,7 +144,10 @@ namespace nodejsRdtsc{
 		#ifdef _WIN32
 			int priority = args[0].As<Number>()->Value();
 			int previousPriority = GetPriorityClass(GetCurrentProcess());
-			SetPriorityClass(GetCurrentProcess(), priority);
+			if (!SetPriorityClass(GetCurrentProcess(), priority)) {
+				throwPriorityRefused(isolate, "setProcessPriority", priority);
+				return;
+			}
 			args.GetReturnValue().Set(Number::New(isolate, previousPriority));
 		#endif
 	}

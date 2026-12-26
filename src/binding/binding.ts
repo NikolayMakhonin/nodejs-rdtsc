@@ -26,10 +26,10 @@ declare type Binding = {
   mark0(): void
   mark1(): void
   minCycles(): bigint[]
-  /** return previous priority */
+  /** Returns the previous priority; throws if Windows refuses the new one */
   setThreadPriority(priority: ThreadPriority): ThreadPriority
   getThreadPriority(): ThreadPriority
-  /** return previous priority */
+  /** Returns the previous priority; throws if Windows refuses the new one */
   setProcessPriority(priority: ProcessPriority): ProcessPriority
   getProcessPriority(): ProcessPriority
   isWin: boolean

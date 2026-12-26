@@ -162,7 +162,7 @@ calcPerformance({
 
 ## Thread Priority
 
-Implemented only for Windows platform. `runInRealtimePriority` runs a function at the realtime priority of the process and the thread. Without the privilege "Increase scheduling priority", which administrators have, Windows gives the process the high priority instead; `runInRealtimePriority` throws where the process gets less than high or the thread less than realtime
+Implemented only for Windows platform. `runInRealtimePriority` runs a function at the realtime priority of the process and the thread. Without the privilege "Increase scheduling priority", which administrators have, Windows gives the process the high priority instead; `runInRealtimePriority` throws where the process gets less than high or the thread less than realtime. `setThreadPriority` and `setProcessPriority` throw for a number that Windows refuses
 
 ### Examples
 

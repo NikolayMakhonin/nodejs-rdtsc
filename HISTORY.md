@@ -1,3 +1,8 @@
+unreleased
+===================
+
+* Fixed: `setThreadPriority` and `setProcessPriority` returned the previous priority without an error also where Windows refused the new one; now they throw
+
 6.0.1 / 2026-11-11
 ===================
 
