@@ -8,57 +8,21 @@ import {
   ThreadPriority,
 } from './binding'
 
-export function threadPriorityToString(priority: ThreadPriority): string {
-  switch (priority) {
-    case ThreadPriority.Idle:
-      return 'Idle'
-    case ThreadPriority.Lowest:
-      return 'Lowest'
-    case ThreadPriority.BelowNormal:
-      return 'BelowNormal'
-    case ThreadPriority.Normal:
-      return 'Normal'
-    case ThreadPriority.AboveNormal:
-      return 'AboveNormal'
-    case ThreadPriority.Highest:
-      return 'Highest'
-    case ThreadPriority.Realtime:
-      return 'Realtime'
-    default:
-      return `Unknown(${priority})`
-  }
-}
-
-export function processPriorityToString(priority: ProcessPriority): string {
-  switch (priority) {
-    case ProcessPriority.Idle:
-      return 'Idle'
-    case ProcessPriority.BelowNormal:
-      return 'BelowNormal'
-    case ProcessPriority.Normal:
-      return 'Normal'
-    case ProcessPriority.AboveNormal:
-      return 'AboveNormal'
-    case ProcessPriority.Highest:
-      return 'Highest'
-    case ProcessPriority.Realtime:
-      return 'Realtime'
-    default:
-      return `Unknown(${priority})`
-  }
-}
-
+/**
+ * Runs func at the realtime priority of the process and of the current thread, and returns its result. If func returns
+ * a promise, the priority lasts until the promise settles. Without a privilege of administrators, Windows gives the
+ * process only the high priority. The function throws if the process gets less than that, or the thread less than the
+ * realtime priority. Outside of Windows, it only calls func
+ */
 export function runInRealtimePriority<T>(func: () => Promise<T>): Promise<T>
 export function runInRealtimePriority<T>(func: () => T): T
-export function runInRealtimePriority<T>(
-  func: () => Promise<T> | T,
-): Promise<T> | T {
+export function runInRealtimePriority(func: () => unknown): unknown {
   if (!isWin) {
     return func()
   }
 
   realtimePriorityStart()
-  let result: Promise<T> | T
+  let result: unknown
   try {
     result = func()
   } catch (err) {
@@ -67,28 +31,19 @@ export function runInRealtimePriority<T>(
   }
 
   // An async func keeps the priority until its promise settles
-  if (isPromise(result)) {
-    return result.then(
-      o => {
-        realtimePriorityEnd()
-        return o
-      },
-      err => {
-        realtimePriorityEnd()
-        throw err
-      },
-    )
+  if (isPromiseLike(result)) {
+    return Promise.resolve(result).finally(realtimePriorityEnd)
   }
 
   realtimePriorityEnd()
   return result
 }
 
-// Several calls can run at the same time (async functions). The first call raises the priority, and the last call
-// that ends restores the original priority; the calls are counted, because they can end in any order
+// Calls whose func is async can overlap and end in any order, so they are counted. The first one raises the priorities,
+// and the last one that ends restores the previous ones
 let realtimePriorityCallsCount = 0
-let previousThreadPriority: ThreadPriority
-let previousProcessPriority: ProcessPriority
+let previousThreadPriority: undefined | ThreadPriority
+let previousProcessPriority: undefined | ProcessPriority
 
 function realtimePriorityStart(): void {
   if (realtimePriorityCallsCount === 0) {
@@ -111,7 +66,9 @@ function realtimePriorityStart(): void {
       setProcessPriority(previousProcessPriority)
       setThreadPriority(previousThreadPriority)
       throw new Error(
-        `[runInRealtimePriority][realtimePriorityStart] failed to set realtime priority; processPriority: ${processPriorityToString(processPriority)}; threadPriority: ${threadPriorityToString(threadPriority)}`,
+        '[runInRealtimePriority] failed to set realtime priority' +
+          `; process: ${getPriorityName(ProcessPriority, processPriority)} (${processPriority})` +
+          `; thread: ${getPriorityName(ThreadPriority, threadPriority)} (${threadPriority})`,
       )
     }
   }
@@ -126,12 +83,17 @@ function realtimePriorityEnd(): void {
   }
 }
 
-// Checks for a then method instead of instanceof Promise: a promise from another context (for example vm)
-// is not an instance of the Promise of this context
-function isPromise<T>(value: Promise<T> | T): value is Promise<T> {
+function getPriorityName(
+  priorities: Record<string, number>,
+  priority: undefined | number,
+): undefined | string {
+  return Object.keys(priorities).find(name => priorities[name] === priority)
+}
+
+// Whether await would wait for value. The check instanceof Promise would miss a promise of another context, such as one
+// of the module vm
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
   return (
-    value != null &&
-    typeof value === 'object' &&
-    typeof (value as Promise<T>).then === 'function'
+    value != null && typeof (value as { then?: unknown }).then === 'function'
   )
 }

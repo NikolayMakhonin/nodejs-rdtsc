@@ -1,21 +1,40 @@
+/**
+ * Runs func at the highest priority that the runtime can give, and returns its result. If func returns a promise, the
+ * priority lasts until the promise settles
+ */
 export type RunInRealtimePriority = {
+  // The second signature alone would infer the same types. The other two accept the type of the result at an async call,
+  // such as runInRealtimePriority<number>(async () => 1)
   <T>(func: () => Promise<T>): Promise<T>
   <T>(func: () => T): T
   <T>(func: () => Promise<T> | T): Promise<T> | T
 }
 
+/**
+ * A counter that measures several functions in turn and keeps the fewest cycles of each. The caller calls mark0 before
+ * and mark1 after every call of a function. The first pair of marks belongs to the first function, the next pair to the
+ * second one, and after the last function the first one comes again
+ */
 export type Rdtsc = {
+  /** Starts a new measurement of funcsCount functions */
   init: (funcsCount: number) => void
-  minCycles: () => bigint[]
-  rdtsc: () => bigint
-  mark1: () => void
+  /** Marks the start of a call */
   mark0: () => void
+  /** Marks the end of the call that began at the last mark0 */
+  mark1: () => void
+  /** Returns, for each function, the fewest cycles that one of its calls has taken since init */
+  minCycles: () => bigint[]
+  /** Returns the current value of the counter, whose unit and start differ from counter to counter */
+  rdtsc: () => bigint
   runInRealtimePriority: RunInRealtimePriority
 }
 
 /** Functions of the runtime for measuring garbage collection */
 export type GcTools = {
-  /** Saves the current byte counters; the three ...SinceMark functions return the change since this call */
+  /**
+   * Saves the current byte counters; the three ...SinceMark functions return the change since this call. All four throw
+   * after a collection that they cannot count, such as one by the young mark-sweep of V8 (node --minor-ms)
+   */
   bytesMark: () => void
   /** Bytes allocated in the young generation since bytesMark, including those that collections already removed */
   allocatedBytesSinceMark: () => number
@@ -43,38 +62,39 @@ export type CalcPerformanceArgs = {
   /** Time in milliseconds for measuring the cycles of the functions */
   time: number
   /**
-   * Time in milliseconds for measuring memory (the gc field of the result), after the cycles are measured.
-   * The memory is measured in rounds of calls, further while a round still lowers a minimum or a function has not read
-   * the same bytes twice in a row yet, which can take longer than timeGc; of each byte count of a function, the smallest
-   * value that two of its checks in a row read is kept.
-   * null: memory is not measured, and gc of the result is null.
-   * calcPerformance throws where it cannot trust a value of the memory, instead of giving it.
+   * Time in milliseconds for measuring the memory, which is the field gc of the result, after the cycles. It can take
+   * longer, because the calls go on until the bytes that each function takes repeat and no longer get smaller.
+   * With null, the memory is not measured, and gc of the result is null.
+   * calcPerformance throws where it cannot trust a value of the memory.
    * The first call with timeGc in a thread also measures cyclesPerByte of the result, which takes some tenths of a
-   * second more.
-   * In Node the first call with timeGc runs v8.setFlagsFromString('--expose-gc') for the whole process, to be able
-   * to force collections; after that the global gc function exists in every new vm context
+   * second more. In Node, it also runs v8.setFlagsFromString('--expose-gc') for the whole process, to be able to force
+   * collections. After that, every new vm context has the global function gc
    */
   timeGc: null | number
-  /** The functions to measure, called in turn; the first one is the base of absoluteDiff and relativeDiff */
+  /** The functions to measure, called in turn. absoluteDiff of the result compares the others with the first one */
   funcs: (() => unknown)[]
 }
 
 export type CalcPerformanceResult = {
+  /** How the cycles were measured, in iterations, each of which is one call of one function */
   calcInfo: {
-    /** Average cycles per iteration */
+    /** Average cycles of an iteration, with the code of the measurement around the call */
     iterationCycles: number
-    /** Total iterations count */
+    /** Number of iterations, those of all functions together */
     iterations: number
-    /** Functions count */
+    /** Number of functions */
     funcsCount: number
-    /** Test time in milliseconds */
+    /** The argument time, in milliseconds */
     testTime: number
   }
-  /** Cycles of one call of each function; if gc is not null, they include the cost of garbage collection (gc.memory) */
+  /**
+   * The fewest cycles that one call of each function has taken. If gc is not null, they include the cost of garbage
+   * collection, gc.memory
+   */
   cycles: CalcPerformanceValues<bigint>
   /**
-   * Memory: the cycles split into the function's own code and garbage collection, and the bytes.
-   * null if timeGc is null or the runtime cannot measure memory (see isGcToolsSupported)
+   * The bytes of memory, and the cycles split into those of the functions and those of garbage collection. It is null
+   * if timeGc is null, or if the runtime cannot measure memory, which isGcToolsSupported tells
    */
   gc: null | CalcPerformanceGc
 }
@@ -92,24 +112,26 @@ export type CalcPerformanceValues<Value extends bigint | number> = {
   relativeDiff?: number[]
 }
 
+/**
+ * The memory that one call of each function takes, and its cost. calcPerformance throws if a full collection happens in
+ * every call of a function, because it also frees old objects, so the bytes of the old generation cannot be counted
+ */
 export type CalcPerformanceGc = {
-  /** Cycles of the function's own code, without garbage collection; creating objects is included */
+  /** Cycles of the function's own code, without garbage collection. They include the creation of its objects */
   logic: CalcPerformanceValues<bigint>
-  /** Estimated cycles of the young garbage collections that the function's allocations cause: allocatedBytes * cyclesPerByte */
+  /** Cycles of the young garbage collections that the objects of the call cause: allocatedBytes * cyclesPerByte */
   memory: CalcPerformanceValues<bigint>
   /** Bytes that one call allocates in the young generation */
   allocatedBytes: CalcPerformanceValues<number>
   /**
-   * Bytes allocated by one call that are still alive after the young collections right after the call (the call keeps
-   * them, for example in a variable or an array). calcPerformance throws if a full collection happened during every
-   * check of the function: a full collection changes the old generation, so these bytes cannot be counted
+   * The part of allocatedBytes that is still alive after young collections right after the call, because the call keeps
+   * it, for example in a variable or an array
    */
   uncollectedBytes: CalcPerformanceValues<number>
   /**
-   * Bytes that one call allocates directly in the old generation; V8 does this, for example, with strings of
-   * fractional numbers (Math.random() + ''). Not included in allocatedBytes and memory: these bytes cost time
-   * in full collections, which are not measured. calcPerformance throws if a full collection happened during every
-   * check of the function
+   * Bytes that one call allocates directly in the old generation, as V8 does with the strings of fractional numbers,
+   * such as Math.random() + ''. allocatedBytes and memory do not include them, because they cost time in full
+   * collections, which are not measured
    */
   allocatedInOldGenerationBytes: CalcPerformanceValues<number>
   /**

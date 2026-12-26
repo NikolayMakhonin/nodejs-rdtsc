@@ -1,5 +1,6 @@
 import { createRequire } from 'module'
 import * as path from 'path'
+import type { GcTools, Rdtsc } from '../types'
 
 export type ThreadPriority = EnumOf<typeof ThreadPriority>
 export const ThreadPriority = {
@@ -24,49 +25,46 @@ export const ProcessPriority = {
 
 type EnumOf<T> = T[keyof T]
 
-declare type Binding = {
-  init(funcsCount: number): void
-  rdtsc(): bigint
-  mark0(): void
-  mark1(): void
-  minCycles(): bigint[]
-  /** Returns the previous priority; throws if Windows refuses the new one */
-  setThreadPriority(priority: ThreadPriority): ThreadPriority
-  getThreadPriority(): ThreadPriority
-  /** Returns the previous priority; throws if Windows refuses the new one */
-  setProcessPriority(priority: ProcessPriority): ProcessPriority
-  getProcessPriority(): ProcessPriority
-  isWin: boolean
-  /**
-   * Adds the garbage collection callbacks of this thread, if init has not added them yet; the functions below need them.
-   * Throws if V8 has no new_space or new_large_object_space, which the byte counters read
-   */
-  addGcCallbacks(): void
-  /**
-   * Saves the current byte counters; the three ...SinceMark functions return the change since this call.
-   * After a full collection it first completes the sweeping that the collection started, which walks the old
-   * generation: V8 corrects its count of the old generation when it uses swept pages, and the correction must not
-   * fall between the mark and the readings.
-   * It and the three ...SinceMark functions throw after a collection that the counters do not model, because their
-   * values would be wrong: a young collection other than the scavenger, such as the young mark-sweep of --minor-ms
-   */
-  bytesMark(): void
-  /** Bytes allocated in the young generation since bytesMark, including those that collections already removed */
-  allocatedBytesSinceMark(): number
-  /** Cycles of the last garbage collection, by the same counter as rdtsc */
-  gcLastCycles(): number
-  /**
-   * Bytes that young collections moved from the young generation to the old one since bytesMark, less the unused rest
-   * of the allocation buffers of the background threads of V8, which the collections free
-   */
-  promotedBytesSinceMark(): number
-  /** Bytes that V8 created directly in the old generation since bytesMark */
-  allocatedInOldGenerationBytesSinceMark(): number
-  /** Number of full garbage collections since the callbacks were added */
-  fullGcCount(): number
-  /** Number of young garbage collections since the callbacks were added */
-  youngGcCount(): number
-}
+/** What binding.cc exports: the native members of Rdtsc and GcTools, and some of its own */
+type Binding = Pick<Rdtsc, 'init' | 'mark0' | 'mark1' | 'minCycles' | 'rdtsc'> &
+  Pick<
+    GcTools,
+    | 'bytesMark'
+    | 'allocatedBytesSinceMark'
+    | 'promotedBytesSinceMark'
+    | 'allocatedInOldGenerationBytesSinceMark'
+    | 'fullGcCount'
+  > & {
+    /** Whether the system is Windows. Only there do the four functions for priorities have an effect */
+    isWin: boolean
+    /** Returns the priority of the current thread, or undefined outside of Windows */
+    getThreadPriority: () => undefined | ThreadPriority
+    /**
+     * Sets the priority of the current thread, and returns the previous one. Without a priority, it changes nothing. It
+     * throws if Windows refuses the priority. Outside of Windows, it does nothing and returns undefined
+     */
+    setThreadPriority: (
+      priority: undefined | null | ThreadPriority,
+    ) => undefined | ThreadPriority
+    /** Returns the priority of the process, or undefined outside of Windows */
+    getProcessPriority: () => undefined | ProcessPriority
+    /**
+     * Sets the priority of the process, and returns the previous one. Without a priority, it changes nothing. It throws
+     * if Windows refuses the priority. Outside of Windows, it does nothing and returns undefined
+     */
+    setProcessPriority: (
+      priority: undefined | null | ProcessPriority,
+    ) => undefined | ProcessPriority
+    /**
+     * Makes this thread count its garbage collections, if init has not done so yet. The functions that count bytes or
+     * collections need it. It throws if V8 has no new_space or new_large_object_space, which the byte counters read
+     */
+    addGcCallbacks: () => void
+    /** Cycles of the last garbage collection, by the same counter as rdtsc */
+    gcLastCycles: () => number
+    /** Number of young garbage collections since the counting began */
+    youngGcCount: () => number
+  }
 
 const nodeRequire = createRequire(import.meta.url)
 
@@ -77,4 +75,4 @@ export const bindingPath = path.join(
   'build/Release/binding.node',
 )
 
-export default nodeRequire(bindingPath) as Binding
+export const binding = nodeRequire(bindingPath) as Binding

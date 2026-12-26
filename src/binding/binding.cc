@@ -109,11 +109,13 @@ namespace nodejsRdtsc{
 		}
 
 		#ifdef _WIN32
-			int priority = args[0].As<Number>()->Value();
 			int previousPriority = GetThreadPriority(GetCurrentThread());
-			if (!SetThreadPriority(GetCurrentThread(), priority)) {
-				throwPriorityRefused(isolate, "setThreadPriority", priority);
-				return;
+			if (!args[0]->IsNullOrUndefined()) {
+				int priority = args[0].As<Number>()->Value();
+				if (!SetThreadPriority(GetCurrentThread(), priority)) {
+					throwPriorityRefused(isolate, "setThreadPriority", priority);
+					return;
+				}
 			}
 			args.GetReturnValue().Set(Number::New(isolate, previousPriority));
 		#endif
@@ -142,11 +144,13 @@ namespace nodejsRdtsc{
 		}
 
 		#ifdef _WIN32
-			int priority = args[0].As<Number>()->Value();
 			int previousPriority = GetPriorityClass(GetCurrentProcess());
-			if (!SetPriorityClass(GetCurrentProcess(), priority)) {
-				throwPriorityRefused(isolate, "setProcessPriority", priority);
-				return;
+			if (!args[0]->IsNullOrUndefined()) {
+				int priority = args[0].As<Number>()->Value();
+				if (!SetPriorityClass(GetCurrentProcess(), priority)) {
+					throwPriorityRefused(isolate, "setProcessPriority", priority);
+					return;
+				}
 			}
 			args.GetReturnValue().Set(Number::New(isolate, previousPriority));
 		#endif

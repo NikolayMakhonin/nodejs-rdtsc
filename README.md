@@ -12,7 +12,7 @@ On x86 processors rdtsc() returns the number of cycles of the time stamp counter
 
 On macOS rdtsc() returns `mach_absolute_time()`, and on 64-bit ARM processors the virtual counter of the system timer; both run at a fixed rate too, below the frequency of the processor
 
-(rdtsc() - rdtsc()) is always < 0
+(rdtsc() - rdtsc()) is < 0, because the second call reads the counter later. On 64-bit ARM processors it can also be 0, because one step of their counter can take longer than a call
 
 Notice: measure in one thread at a time: threads that measure in parallel take the processor cores from each other, and the priority that runInRealtimePriority sets belongs to the whole process, so one thread can restore it while another still measures
 
@@ -165,7 +165,11 @@ calcPerformance({
 
 ## Thread Priority
 
-Implemented only for Windows platform. `runInRealtimePriority` runs a function at the realtime priority of the process and the thread. Without the privilege "Increase scheduling priority", which administrators have, Windows gives the process the high priority instead; `runInRealtimePriority` throws where the process gets less than high or the thread less than realtime. `setThreadPriority` and `setProcessPriority` throw for a number that Windows refuses
+Implemented only for Windows platform. On other systems, the functions that get and set a priority do nothing and return `undefined`, and `runInRealtimePriority` only calls the function
+
+`runInRealtimePriority` runs a function at the realtime priority of the process and the thread. Without the privilege "Increase scheduling priority", which administrators have, Windows gives the process the high priority instead; `runInRealtimePriority` throws where the process gets less than high or the thread less than realtime
+
+`setThreadPriority` and `setProcessPriority` return the previous priority. They throw for a number that Windows refuses, and change nothing for `undefined` or `null`
 
 ### Examples
 
@@ -213,7 +217,7 @@ ThreadPriority.Realtime = 15 // THREAD_PRIORITY_TIME_CRITICAL
 
 ## Process Priority
 
-Implemented only for Windows platform
+Implemented only for Windows platform. What [Thread Priority](#thread-priority) says about other systems, the previous priority, and refused numbers applies here too
 
 ### Example
 

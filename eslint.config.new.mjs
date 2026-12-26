@@ -8,7 +8,13 @@ import ts from 'typescript-eslint'
 // When no old code remains, these rules move to eslint.config.mjs and this file goes away
 
 // The files of every polished module
-const FILES = ['src/measureGcCyclesPerByte.*']
+const FILES = [
+  'src/types.*',
+  'src/binding/**',
+  'src/measureGcCyclesPerByte.*',
+  'src/runInRealtimePriority.*',
+  'src/rdtscNative.*',
+]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = ['**/*.{test,node,browser}.ts', '**/-test/**/*.ts']
 
