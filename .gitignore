@@ -4,6 +4,7 @@
 /node_modules/
 /*.log
 /build/
+/.claude
 
 /.eslintcache
 /package-lock.json
