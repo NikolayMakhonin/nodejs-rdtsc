@@ -1,10 +1,18 @@
+import { execFile } from 'child_process'
+import { once } from 'events'
 import * as os from 'os'
+import { promisify } from 'util'
+import { Worker } from 'worker_threads'
 import { calcMinifiedSize } from '@flemist/simple-utils/node'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import {
   getProcessPriority,
   getThreadPriority,
+  init,
   isWin,
+  mark0,
+  mark1,
+  minCycles,
   ProcessPriority,
   rdtsc,
   setProcessPriority,
@@ -20,7 +28,7 @@ describe('binding', () => {
         new URL('./binding.ts', import.meta.url),
         new URL('./index.ts', import.meta.url),
       ]),
-    ).toBeLessThanOrEqual(1188)
+    ).toBeLessThanOrEqual(1231)
   })
 
   it('rdtsc grows with time', async () => {
@@ -34,6 +42,90 @@ describe('binding', () => {
     const secondRdtsc = secondModule.exports.rdtsc!
     expect(secondRdtsc).not.toBe(rdtsc)
     await expectCounterGrows(secondRdtsc)
+  })
+
+  describe('init, mark0, mark1, minCycles', () => {
+    it('minCycles returns the fewest cycles of each function, whose calls take turns', () => {
+      init(2)
+      for (const time of [3, 0, 3]) {
+        measureWait(time)
+        measureWait(1)
+      }
+      const [cyclesFirst, cyclesSecond] = minCycles()
+      expect(cyclesFirst).toBeLessThan(cyclesSecond)
+    })
+
+    it('init starts a new measurement, again with the first function', () => {
+      init(2)
+      measureWait(0)
+      init(2)
+      measureWait(3)
+      measureWait(1)
+      const [cyclesFirst, cyclesSecond] = minCycles()
+      expect(cyclesFirst).toBeGreaterThan(cyclesSecond)
+    })
+
+    it('init throws for everything except a positive integer', () => {
+      for (const value of [undefined, null, 0, -1, 1.5, NaN, '2', {}]) {
+        expect(() => {
+          init(value as number)
+        }).toThrow('[init] funcsCount is not a positive integer')
+      }
+    })
+
+    it('mark1 throws in a thread without init, also after init in another one', async () => {
+      init(1)
+      const worker = new Worker(
+        `const { parentPort, workerData } = require('worker_threads')
+        try {
+          require(workerData).mark1()
+          parentPort.postMessage('no error')
+        } catch (err) {
+          parentPort.postMessage(err.message)
+        }`,
+        { eval: true, workerData: bindingPath },
+      )
+      const [message] = (await once(worker, 'message')) as [string]
+      expect(message).toBe('[mark1] init has not been called in this thread')
+    })
+
+    it('minCycles throws if a function has not been measured since init', () => {
+      init(2)
+      measureWait(0)
+      expect(minCycles).toThrow('[minCycles] function 1 has not been measured')
+    })
+  })
+
+  it('the byte counters throw after a collection by the young mark-sweep of V8', async () => {
+    const functionNames = [
+      'bytesMark',
+      'allocatedBytesSinceMark',
+      'promotedBytesSinceMark',
+      'allocatedInOldGenerationBytesSinceMark',
+    ]
+    const { stdout } = await promisify(execFile)(process.execPath, [
+      '--minor-ms',
+      '--expose-gc',
+      '-e',
+      `const binding = require(${JSON.stringify(bindingPath)})
+      binding.addGcCallbacks()
+      binding.bytesMark()
+      gc({ type: 'minor' })
+      for (const name of ${JSON.stringify(functionNames)}) {
+        try {
+          binding[name]()
+        } catch (err) {
+          console.log(err.message)
+        }
+      }`,
+    ])
+    expect(stdout.trim().split('\n')).toEqual(
+      functionNames.map(
+        name =>
+          `[${name}] V8 collected the young generation by its young mark-sweep, as with --minor-ms;` +
+          ' the byte counters support exclusively the scavenger',
+      ),
+    )
   })
 
   it('the types of the priorities tell that outside of Windows there are none', () => {
@@ -110,6 +202,16 @@ async function expectCounterGrows(readCounter: () => bigint): Promise<void> {
   expect(readCounter()).toBeGreaterThan(cyclesStart)
 }
 
+/** Measures one call of a function that takes the given number of milliseconds */
+function measureWait(time: number): void {
+  mark0()
+  const timeEnd = performance.now() + time
+  while (performance.now() < timeEnd) {
+    // Waits without a sleep, whose end the system can delay by many milliseconds
+  }
+  mark1()
+}
+
 type TestPriorityArgs<Priority> = {
   get: () => undefined | Priority
   set: (priority: undefined | null | Priority) => undefined | Priority
@@ -154,6 +256,16 @@ function testPriority<Priority extends number>({
       )
     } else {
       expect(set(refusedPriority)).toBeUndefined()
+    }
+    expect(get()).toBe(priorityBefore)
+  })
+
+  it.runIf(isWin)('a non-integer throws and changes nothing', () => {
+    const priorityBefore = get()
+    for (const value of ['2', 1.5, NaN, {}, true]) {
+      expect(() => set(value as Priority)).toThrow(
+        `[${set.name}] the priority is not an integer`,
+      )
     }
     expect(get()).toBe(priorityBefore)
   })

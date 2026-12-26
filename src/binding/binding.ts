@@ -2,6 +2,9 @@ import { createRequire } from 'module'
 import * as path from 'path'
 import type { GcTools, Rdtsc } from '../types'
 
+/** Whether the system is Windows. Only there do the four functions for priorities have an effect */
+export const isWin = process.platform === 'win32'
+
 export type ThreadPriority = EnumOf<typeof ThreadPriority>
 export const ThreadPriority = {
   Idle: -15,
@@ -35,8 +38,6 @@ type Binding = Pick<Rdtsc, 'init' | 'mark0' | 'mark1' | 'minCycles' | 'rdtsc'> &
     | 'allocatedInOldGenerationBytesSinceMark'
     | 'fullGcCount'
   > & {
-    /** Whether the system is Windows. Only there do the four functions for priorities have an effect */
-    isWin: boolean
     /** Returns the priority of the current thread, or undefined outside of Windows */
     getThreadPriority: () => undefined | ThreadPriority
     /**

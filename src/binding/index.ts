@@ -1,6 +1,6 @@
 import { binding } from './binding'
 
-export { ThreadPriority, ProcessPriority } from './binding'
+export { isWin, ThreadPriority, ProcessPriority } from './binding'
 
 export const {
   init,
@@ -8,7 +8,6 @@ export const {
   mark1,
   minCycles,
   rdtsc,
-  isWin,
   getThreadPriority,
   setThreadPriority,
   getProcessPriority,

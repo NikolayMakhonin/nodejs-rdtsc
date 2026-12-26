@@ -169,7 +169,7 @@ Implemented only for Windows platform. On other systems, the functions that get 
 
 `runInRealtimePriority` runs a function at the realtime priority of the process and the thread. Without the privilege "Increase scheduling priority", which administrators have, Windows gives the process the high priority instead; `runInRealtimePriority` throws where the process gets less than high or the thread less than realtime
 
-`setThreadPriority` and `setProcessPriority` return the previous priority. They throw for a number that Windows refuses, and change nothing for `undefined` or `null`
+`setThreadPriority` and `setProcessPriority` return the previous priority. They throw for a value that is not an integer or that Windows refuses, and change nothing for `undefined` or `null`
 
 ### Examples
 
