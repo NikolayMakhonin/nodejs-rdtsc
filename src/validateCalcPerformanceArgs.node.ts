@@ -7,7 +7,7 @@ describe('validateCalcPerformanceArgs', () => {
     validateCalcPerformanceArgs({
       time: time as number,
       timeGc: timeGc as null | number,
-      funcs: [],
+      funcs: [() => {}],
     })
   }
 
@@ -16,7 +16,7 @@ describe('validateCalcPerformanceArgs', () => {
       await calcMinifiedSize([
         new URL('./validateCalcPerformanceArgs.ts', import.meta.url),
       ]),
-    ).toBeLessThanOrEqual(323)
+    ).toBeLessThanOrEqual(407)
   })
 
   it('base', () => {
@@ -44,5 +44,8 @@ describe('validateCalcPerformanceArgs', () => {
         `[validateCalcPerformanceArgs] timeGc (${timeGc}) is not a finite number of 0 or more`,
       )
     }
+    expect(() => {
+      validateCalcPerformanceArgs({ time: 1, timeGc: null, funcs: [] })
+    }).toThrow('[validateCalcPerformanceArgs] funcs is empty')
   })
 })

@@ -1,5 +1,12 @@
 import type { CalcPerformanceResult, CalcPerformanceValues } from './types'
 
+/** Cycles measured by calcPerformance */
+export type CyclesMeasurement = {
+  calcInfo: CalcPerformanceResult['calcInfo']
+  /** Minimum cycles of one call of each function, without garbage collection */
+  logicCycles: bigint[]
+}
+
 /** Memory measured by calcPerformance: the bytes of one call of each function, and the cost of one byte in cycles */
 export type GcMeasurement = {
   allocatedBytes: number[]
@@ -8,10 +15,7 @@ export type GcMeasurement = {
   cyclesPerByte: number
 }
 
-export type CreateCalcPerformanceResultArgs = {
-  calcInfo: CalcPerformanceResult['calcInfo']
-  /** Minimum cycles of one call of each function, without garbage collection */
-  logicCycles: bigint[]
+export type CreateCalcPerformanceResultArgs = CyclesMeasurement & {
   /** Null if memory was not measured */
   gc: null | GcMeasurement
 }

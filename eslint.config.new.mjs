@@ -20,6 +20,10 @@ const FILES = [
   'src/createCalcPerformanceResult.*',
   'src/getGcToolsNative.*',
   'src/createGcChecks.*',
+  'src/createCyclesRounds.*',
+  'src/prepareMeasurement.*',
+  'src/calcPerformance.*',
+  'src/calcPerformanceAsync.*',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = ['**/*.{test,node,browser}.ts', '**/-test/**/*.ts']
@@ -99,12 +103,6 @@ export default ts.config(
       '@typescript-eslint/restrict-template-expressions': [
         'warn',
         { allowBoolean: true, allowNullish: true, allowNumber: true },
-      ],
-      // A loop that ends in its middle, such as the one of calcPerformance, which checks its end after a call,
-      // reads best as while (true) with a break there, and nobody writes this literal by mistake
-      '@typescript-eslint/no-unnecessary-condition': [
-        'warn',
-        { allowConstantLoopConditions: 'only-allowed-literals' },
       ],
 
       // Off because the code rules of the project prescribe what they reject
