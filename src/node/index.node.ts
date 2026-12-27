@@ -6,22 +6,24 @@ import * as entry from '.'
 
 describe('rdtsc/node', () => {
   it('exports the whole library', () => {
-    expect(Object.keys(entry).sort()).toStrictEqual([
-      'ProcessPriority',
-      'ThreadPriority',
-      'calcPerformance',
-      'calcPerformanceAsync',
-      'getProcessPriority',
-      'getThreadPriority',
-      'isGcToolsSupported',
-      'isWin',
-      'rdtsc',
-      'rdtscJs',
-      'rdtscNative',
-      'runInRealtimePriority',
-      'setProcessPriority',
-      'setThreadPriority',
-    ])
+    expect(new Set(Object.keys(entry))).toStrictEqual(
+      new Set([
+        'ProcessPriority',
+        'ThreadPriority',
+        'calcPerformance',
+        'calcPerformanceAsync',
+        'getProcessPriority',
+        'getThreadPriority',
+        'isGcToolsSupported',
+        'isWin',
+        'rdtsc',
+        'rdtscJs',
+        'rdtscNative',
+        'runInRealtimePriority',
+        'setProcessPriority',
+        'setThreadPriority',
+      ]),
+    )
   })
 
   it('measures by the native counter and measures memory by default', () => {

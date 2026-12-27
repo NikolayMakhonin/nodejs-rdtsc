@@ -49,6 +49,8 @@ Accuracy: +/- 4 cycles where the time stamp counter of the processor changes by 
 
 calcPerformance calls the functions in turn for `time` milliseconds and keeps the minimum cycles of one call of each. The first function is the base: `absoluteDiff` holds each other value minus its value, and `relativeDiff` each further `absoluteDiff` divided by the first one, where the first one is positive. In Node the time of the garbage collections during a call is left out of its cycles
 
+In browsers, the cycles are nanoseconds of `performance.now()`. Browsers move this clock in steps of 0.1 to 1 ms, or finer on pages with cross-origin isolation, and a call shorter than a step shows 0. So let each measured function repeat its work until it takes many steps
+
 With `timeGc`, it then measures the memory. For `timeGc` more milliseconds, it calls the functions in turn again, forces young collections after every call, and counts the bytes that the call has taken. V8 disturbs some of these counts, so the result is the smallest number that two calls of a function in a row have shown. If a function has not shown such a number in this time, the calls go on. `gc` of the result holds:
 - `allocatedBytes` - bytes that the call puts into the young generation. The data of an `ArrayBuffer`, and of a typed array or a `Buffer` of more than 64 bytes, is not included, because V8 keeps it outside of its heap
 - `uncollectedBytes` - the part of them that the young collections right after the call do not collect

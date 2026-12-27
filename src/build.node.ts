@@ -52,27 +52,32 @@ describe('build', { timeout: 2 * 60 * 1000 }, () => {
     const require = createRequire(import.meta.url)
     for (let i = 0; i < ENTRIES.length; i++) {
       const entry = path.join(OUT_DIR, ENTRIES[i])
-      const namesCjs = Object.keys(require(path.join(entry, 'index.cjs')))
+      const namesCjs = Object.keys(
+        require(path.join(entry, 'index.cjs')) as object,
+      )
       const namesEsm = JSON.parse(
         await runInNode(
           `import(${JSON.stringify(pathToFileURL(path.join(entry, 'index.mjs')).href)})
           .then(o => console.log(JSON.stringify(Object.keys(o))))`,
         ),
-      )
+      ) as string[]
       expect(namesCjs.length).toBeGreaterThan(0)
-      expect(namesCjs.sort()).toEqual(namesEsm.sort())
+      expect(new Set(namesCjs)).toStrictEqual(new Set(namesEsm))
     }
   })
 
   it('contains the declarations of every entry', async () => {
     for (let i = 0; i < ENTRIES.length; i++) {
-      await fs.promises.stat(path.join(OUT_DIR, ENTRIES[i], 'index.d.ts'))
+      const { size } = await fs.promises.stat(
+        path.join(OUT_DIR, ENTRIES[i], 'index.d.ts'),
+      )
+      expect(size).toBeGreaterThan(0)
     }
   })
 
   it('every cjs file runs in strict mode, as the ES modules of its source do', async () => {
     const files = await fs.promises.readdir(OUT_DIR, { recursive: true })
-    const filesCjs = files.filter(o => /\.c?js$/.test(o))
+    const filesCjs = files.filter(o => /\.c?js$/u.test(o))
     expect(filesCjs.length).toBeGreaterThanOrEqual(ENTRIES.length)
     const sloppyFiles: string[] = []
     for (let i = 0; i < filesCjs.length; i++) {
@@ -106,7 +111,7 @@ describe('build', { timeout: 2 * 60 * 1000 }, () => {
   it('contains no test files', async () => {
     const files = await fs.promises.readdir(OUT_DIR, { recursive: true })
     const testFiles = files.filter(o =>
-      /\.(test|node|browser|chrome|perf|manual|stress|api|e2e)\.|[\\/]-test[\\/]/.test(
+      /\.(?:test|node|browser|chrome|perf|manual|stress|api|e2e)\.|[\\/]-test[\\/]/u.test(
         o,
       ),
     )

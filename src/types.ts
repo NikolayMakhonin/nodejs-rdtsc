@@ -16,13 +16,16 @@ export type RunInRealtimePriority = {
  * second one, and after the last function the first one comes again
  */
 export type Rdtsc = {
-  /** Starts a new measurement of funcsCount functions */
+  /** Starts a new measurement of funcsCount functions. Throws if funcsCount is not a positive integer */
   init: (funcsCount: number) => void
   /** Marks the start of a call */
   mark0: () => void
-  /** Marks the end of the call that began at the last mark0 */
+  /** Marks the end of the call that began at the last mark0. Throws if init has never been called in this thread */
   mark1: () => void
-  /** Returns, for each function, the fewest cycles that one of its calls has taken since init */
+  /**
+   * Returns, for each function, the fewest cycles that one of its calls has taken since init. Throws if no call of a
+   * function has been measured since then
+   */
   minCycles: () => bigint[]
   /** Returns the current value of the counter, whose unit and start differ from counter to counter */
   rdtsc: () => bigint
@@ -60,7 +63,7 @@ export type GcTools = {
 }
 
 export type CalcPerformanceArgs = {
-  /** The counter; by default the native one in Node and the JavaScript one in browsers */
+  /** The counter. By default, Node.js uses the native one, and browsers use rdtscJs, whose cycles are nanoseconds */
   rdtsc?: null | Rdtsc
   /** Time in milliseconds for measuring the cycles of the functions */
   time: number

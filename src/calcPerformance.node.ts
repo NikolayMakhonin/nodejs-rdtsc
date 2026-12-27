@@ -1,3 +1,4 @@
+import { inspect } from 'util'
 import * as vm from 'vm'
 import { calcMinifiedSize } from '@flemist/simple-utils/node'
 import {
@@ -9,7 +10,6 @@ import {
   it,
   vi,
 } from 'vitest'
-import { objectToString } from './-test/helpers/objectToString'
 import { youngGcCount } from './binding'
 import { calcPerformance } from './calcPerformance'
 import { calcPerformanceAsync } from './calcPerformanceAsync'
@@ -246,8 +246,8 @@ describe.each(CALCS)('%s in Node.js', (_, calc) => {
       ],
     })
     const [ratio] = result.cycles.relativeDiff!
-    expect(ratio, objectToString(result)).toBeGreaterThan(8)
-    expect(ratio, objectToString(result)).toBeLessThan(12)
+    expect(ratio, inspect(result)).toBeGreaterThan(8)
+    expect(ratio, inspect(result)).toBeLessThan(12)
   })
 
   it('allocatedBytes follow the objects that the functions create', async () => {
@@ -395,10 +395,9 @@ describe.each(CALCS)('%s in Node.js', (_, calc) => {
     })
     // The counter subtracts the collection itself, so only the call of gc is left. It took 12 to 28 microseconds by
     // measurement, much less than half of a collection
-    expect(
-      Number(result.cycles.values[0]),
-      objectToString(result),
-    ).toBeLessThan(collectionCyclesMin / 2)
+    expect(Number(result.cycles.values[0]), inspect(result)).toBeLessThan(
+      collectionCyclesMin / 2,
+    )
   })
 })
 

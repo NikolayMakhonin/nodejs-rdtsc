@@ -10,6 +10,16 @@ If you pass `timeGc`, the results are greater than in version 6 for every functi
 
 So do not compare new results with results of version 6 that you have written down, for example in the comments of a test. Measure again everything that you compare.
 
+### `calcPerformance`, `calcPerformanceAsync`, `rdtscJs` in browsers
+
+In browsers, cycles are now nanoseconds. In version 6 they were microseconds there, so all of them are now 1000 times greater. For example, a call of 5 ms gives 5000000 in place of 5000. This concerns `cycles.values`, `cycles.absoluteDiff`, `calcInfo.iterationCycles`, `rdtscJs.minCycles()`, and `rdtscJs.rdtsc()`. `cycles.relativeDiff` has not changed.
+
+If your code compares these numbers with a limit, multiply the limit by 1000. If it turns them into milliseconds, divide them by 1000000 in place of 1000.
+
+### `rdtscJs.rdtsc` in Node.js
+
+This function still counts nanoseconds, but from another moment. It now reads `performance.now()`, which begins at 0 when the process starts. In version 6 it read `process.hrtime.bigint()`, which is the same in all processes of a computer. If your code compares a reading of `rdtscJs.rdtsc()` with one of `process.hrtime.bigint()`, or with one that another process took by `rdtscJs.rdtsc()`, the result is now wrong. Take all these readings by `process.hrtime.bigint()` instead.
+
 ### `ThreadPriority`, `ProcessPriority`
 
 These objects now hold only the names of the priorities, each with its number. In version 6 they also held the name of each number, so `Object.keys`, `Object.values`, `Object.entries`, and `for...in` gave twice as many items, names and numbers mixed. If your code picks the names out of `Object.values(ThreadPriority)`, it now finds none. Take them from the keys:

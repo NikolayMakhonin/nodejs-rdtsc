@@ -1,6 +1,6 @@
+import { inspect } from 'util'
 import { createTestVariants } from '@flemist/test-variants'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { objectToString } from './-test/helpers/objectToString'
 import { calcPerformance } from './calcPerformance'
 import { calcPerformanceAsync } from './calcPerformanceAsync'
 import { setGcToolsDefault } from './gcToolsDefault'
@@ -73,9 +73,10 @@ describe('calcPerformance, calcPerformanceAsync', () => {
         cyclesMinSum += Number(value)
       }
       const roundsCount = calcInfo.iterations / funcsCount
-      expect(cyclesMinSum * roundsCount, objectToString(result)).toBeLessThan(
-        calcInfo.iterationCycles * calcInfo.iterations,
-      )
+      expect(
+        cyclesMinSum * roundsCount,
+        inspect(result, { depth: null }),
+      ).toBeLessThan(calcInfo.iterationCycles * calcInfo.iterations)
     },
   )
 
