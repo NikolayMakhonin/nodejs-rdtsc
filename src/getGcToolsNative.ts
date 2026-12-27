@@ -1,31 +1,26 @@
 import * as v8 from 'v8'
 import * as vm from 'vm'
 import type { GcTools } from './types'
-import { createCyclesPerByteGetter } from './createCyclesPerByteGetter'
+import { measureGcCyclesPerByte } from './measureGcCyclesPerByte'
 import {
   addGcCallbacks,
   bytesMark,
   allocatedBytesSinceMark,
   gcLastCycles,
-  youngGenerationCapacity,
   promotedBytesSinceMark,
   allocatedInOldGenerationBytesSinceMark,
   fullGcCount,
   youngGcCount,
 } from './binding'
 
-type GcRun = (options: { type: 'minor' }) => void
-
 let gcTools: undefined | GcTools
 
 /**
- * Returns the functions for measuring garbage collection in Node, created on the first call, which throws where
- * this Node cannot provide them
+ * Returns the functions for measuring garbage collection in Node.js. The first call creates them. For this, it turns
+ * on the flag --expose-gc of the whole process, and it throws if this Node.js cannot provide them
  */
 export function getGcToolsNative(): GcTools {
-  if (gcTools === void 0) {
-    gcTools = createGcToolsNative()
-  }
+  gcTools ??= createGcToolsNative()
   return gcTools
 }
 
@@ -33,10 +28,16 @@ function createGcToolsNative(): GcTools {
   const gc = exposeGc()
   addGcCallbacks()
 
-  // Without a young collection the counters would stay as they were, and every call would read as keeping nothing
   function collectYoungGeneration(): void {
     const youngGcCountBefore = youngGcCount()
     gc({ type: 'minor' })
+    if (youngGcCount() === youngGcCountBefore) {
+      // V8 runs a full collection instead when it has begun to prepare one, which large typed arrays cause. V8 of
+      // Node.js 22 does so only when the memory is also far above its limit. After that, it runs young ones again
+      // see: https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/heap/heap.cc#L646-L649
+      gc({ type: 'minor' })
+    }
+    // Without a young collection the counters would stay as they were, and every call would read as keeping nothing
     if (youngGcCount() === youngGcCountBefore) {
       throw new Error(
         "[collectYoungGeneration] gc({type: 'minor'}) ran no young collection",
@@ -44,13 +45,24 @@ function createGcToolsNative(): GcTools {
     }
   }
 
+  let cyclesPerByte: undefined | number
+
+  // Measured once, because it takes some tenths of a second, and one price makes the results of a thread comparable
+  function getCyclesPerByte(): number {
+    cyclesPerByte ??= measureGcCyclesPerByte({
+      collectYoungGeneration,
+      bytesMark,
+      allocatedBytesSinceMark,
+      gcLastCycles,
+      youngGcCount,
+    })
+    return cyclesPerByte
+  }
+
   return {
     bytesMark,
     allocatedBytesSinceMark,
-    getCyclesPerByte: createCyclesPerByteGetter(
-      () => measureYoungGcCycles(collectYoungGeneration),
-      youngGenerationCapacity,
-    ),
+    getCyclesPerByte,
     collectYoungGeneration,
     promotedBytesSinceMark,
     allocatedInOldGenerationBytesSinceMark,
@@ -58,33 +70,9 @@ function createGcToolsNative(): GcTools {
   }
 }
 
-// A library cannot require starting Node with --expose-gc, so the flag is set here. The gc function appears only
+// A library cannot require starting Node.js with --expose-gc, so the flag is set here. The gc function appears only
 // in contexts created after that, so a new vm context is created to get it
-function exposeGc(): GcRun {
+function exposeGc(): NodeJS.GCFunction {
   v8.setFlagsFromString('--expose-gc')
-  const gc: null | GcRun = vm.runInNewContext(
-    "typeof gc === 'function' ? gc : null",
-  )
-  if (gc == null) {
-    throw new Error(
-      "[exposeGc] no gc function after v8.setFlagsFromString('--expose-gc')",
-    )
-  }
-  return gc
-}
-
-// Forces young collections in a row. After the first ones there is almost nothing left to copy, so the shortest
-// one shows the fixed cost of every young collection; taking the shortest also drops interruptions of the thread
-function measureYoungGcCycles(collectYoungGeneration: () => void): number {
-  // On a busy machine the minimum still dropped between 50 and 100 collections, by measurement
-  const COLLECTIONS_COUNT = 100
-  let minCycles = Infinity
-  for (let i = 0; i < COLLECTIONS_COUNT; i++) {
-    collectYoungGeneration()
-    const cycles = gcLastCycles()
-    if (cycles < minCycles) {
-      minCycles = cycles
-    }
-  }
-  return minCycles
+  return vm.runInNewContext('gc') as NodeJS.GCFunction
 }

@@ -1,7 +1,7 @@
 {
   "name": "rdtsc",
   "version": "6.0.1",
-  "description": "The most high resolution cross platform timing in NodeJs that use processor command RDTSC. Calculate performance with accuracy down to +/- 4 processor cycles.",
+  "description": "The highest resolution cross-platform timing in Node.js, by the processor instruction RDTSC. Measures the performance of functions with an accuracy of down to +/- 4 processor cycles.",
   "main": "dist/common/index.cjs",
   "module": "dist/common/index.mjs",
   "types": "dist/common/index.d.ts",
@@ -84,7 +84,7 @@
   },
   "scripts": {
     "========================= install =========================": "",
-    "install": "npm run build:gyp",
+    "install": "node-gyp rebuild",
     "prepublishOnly": "run-s check build test",
     "prepare": "node .husky/install.mjs",
     "install:playwright": "pnpm exec playwright install --with-deps",

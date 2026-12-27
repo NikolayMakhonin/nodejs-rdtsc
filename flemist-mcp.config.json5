@@ -1,18 +1,16 @@
-/**
- * Flemist MCP Project Tools Configuration
- * This file directly configures the MCP server parameters
- */
+// The settings of the MCP server @flemist/mcp-project-tools for this project. They decide which tools the AI agents get
+// here and which commands they may run. One server, which is started in another project, serves several projects. The
+// config of the same name there holds its port and the list of the projects. The server reads this file when an agent
+// starts a session, so a change takes effect in the next session
 
 {
-  $schema: './node_modules/@flemist/mcp-project-tools/flemist-mcp.config.schema.json',
-
-  port: 8000,
-  host: 'local.host',
-  logDir: 'tmp/mcp-project-tools/logs',
+  $schema: 'https://unpkg.com/@flemist/mcp-project-tools/flemist-mcp.config.schema.json',
 
   tools: {
     processManager: {
-      workingDir: null, // Uses current directory
+      // The commands get the environment of the server, which is started in another project. Its NODE_PATH leads to the
+      // packages of that project. Without this setting, code that runs here could load a package that this project does
+      // not install
       envCleanup: 'deleteServerPaths',
       commandLineRules: [
         {
@@ -22,23 +20,18 @@
         },
         {
           rule: 'allow',
-          note: 'Run vitest tests (vitest --run --bail 3 src/dir/**/file.test.js)',
+          note: 'Run vitest tests (vitest --run --bail 3 --config vite.projects.ts --project node src/dir/file.node.ts)',
           regexp: '^pnpm exec vitest --run --bail \\d+\\b',
         },
         {
           rule: 'allow',
-          note: 'Check TypeScript types (tsc --noEmit src/dir/**/file.ts)',
+          note: 'Check TypeScript types of the whole project (tsc --noEmit)',
           regexp: '^pnpm exec tsc --noEmit\\b',
         },
         {
           rule: 'allow',
           note: 'Lint JavaScript/TypeScript (eslint --fix src/dir/**/file.js)',
           regexp: '^pnpm exec eslint\\b',
-        },
-        {
-          rule: 'allow',
-          note: 'Lint CSS (stylelint --fix src/dir/**/file.svelte)',
-          regexp: '^pnpm exec stylelint\\b',
         },
         {
           rule: 'allow',
@@ -60,11 +53,8 @@
           note: 'git readonly commands (git status, git log)',
           regexp: '^git (status|log|diff|show)\\b',
         },
-        {
-          rule: 'allow',
-          note: 'next.js commands (next dev, next lint, next build)',
-          regexp: '^pnpm exec next\\b',
-        },
+        // Must stay at the end, because the last rule that matches a command line decides. An allow rule below it would
+        // also let a line pass that holds a second command after &
         {
           rule: 'deny',
           note: 'multiple commands',
@@ -74,11 +64,11 @@
     },
 
     fsManager: {
-      workingDir: null, // Uses current directory
-      globsExclude: [],
+      // The tool fs-list is off, because fs-snapshot-browse does its job
       list: false,
     },
 
+    // The tools for browsers are off, because the agents use those of the MCP server of Playwright
     playwrightManager: null,
   },
 }

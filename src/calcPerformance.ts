@@ -1,81 +1,61 @@
+import { createCalcPerformanceResult } from './createCalcPerformanceResult'
+import type { CyclesRounds } from './createCyclesRounds'
+import type { GcChecks } from './createGcChecks'
+import { prepareMeasurement } from './prepareMeasurement'
 import type { CalcPerformanceArgs, CalcPerformanceResult } from './types'
-import { getRdtscDefault } from './rdtscDefault'
-import { getGcToolsDefault } from './gcToolsDefault'
-import {
-  createCalcPerformanceResult,
-  type GcMeasurement,
-} from './createCalcPerformanceResult'
-import { createGcChecks } from './createGcChecks'
-import { validateCalcPerformanceArgs } from './validateCalcPerformanceArgs'
 
+/**
+ * Measures the cycles that one call of each function takes, and with args.timeGc also the memory. It blocks the thread
+ * for about args.time + args.timeGc milliseconds, at the highest priority that the counter can give
+ */
 export function calcPerformance(
   args: CalcPerformanceArgs,
 ): CalcPerformanceResult {
-  const rdtscTools = args.rdtsc || getRdtscDefault()
-  const gcTools = args.timeGc == null ? null : getGcToolsDefault()
-  return rdtscTools.runInRealtimePriority(() => {
-    // Copied into local variables of this function: the loop below reads mark1 inside the measured time,
-    // and a local variable is read faster than a variable of the outer function calcPerformance
-    const { time, timeGc, funcs } = args
-    const { init, mark0, mark1, minCycles, rdtsc } = rdtscTools
-    validateCalcPerformanceArgs(args)
-    const funcsCount = funcs.length
+  const { runInRealtimePriority, startCyclesRounds, startGcChecks } =
+    prepareMeasurement(args)
+  return runInRealtimePriority(() => {
+    const cyclesRounds = startCyclesRounds()
+    runCyclesRounds(cyclesRounds)
+    const cycles = cyclesRounds.getMeasurement()
 
-    const endTime = performance.now() + time
-    let i = 0
-    let count = funcsCount
-    init(funcsCount)
-    const startCycles = rdtsc()
-    while (true) {
-      const func = funcs[i % funcsCount]
-      mark0()
-      func()
-      mark1()
-
-      i++
-      if (i >= count) {
-        const remainingTime = endTime - performance.now()
-        if (remainingTime <= 0) {
-          break
-        }
-        // Reading the clock (performance.now) is slow, so the loop reads it only a few dozen times. The next reading
-        // is planned for the middle of the remaining time, by the speed so far, but no later than after as many
-        // iterations again as done so far, so that a wrong early estimate cannot run much past the end time
-        const elapsedTime = time - remainingTime
-        const halfwayIterations =
-          elapsedTime > 0 ? Math.ceil((i * remainingTime) / elapsedTime / 2) : i
-        count = i + Math.min(i, halfwayIterations)
-        count = Math.floor(count / funcsCount) * funcsCount
-      }
+    const gcChecks = startGcChecks()
+    if (gcChecks != null) {
+      runGcChecks(gcChecks)
     }
+    const gc = gcChecks?.getMeasurement() ?? null
 
-    const loopCycles = Number(rdtsc() - startCycles)
-    const logicCycles = minCycles()
-
-    let gc: null | GcMeasurement = null
-    if (gcTools != null && timeGc != null) {
-      const gcChecks = createGcChecks(gcTools, funcs)
-      const gcEndTime = performance.now() + timeGc
-      do {
-        for (let k = 0, len = gcChecks.funcs.length; k < len; k++) {
-          const func = gcChecks.funcs[k]
-          gcChecks.checkStart()
-          func()
-          gcChecks.checkEnd(k)
-        }
-      } while (performance.now() < gcEndTime || gcChecks.isRoundNeeded())
-      gc = gcChecks.getMeasurement()
-    }
-
-    return createCalcPerformanceResult({
-      calcInfo: {
-        iterationCycles: loopCycles / i,
-        iterations: i,
-        funcsCount,
-        testTime: time,
-      },
-      logicCycles,
-      gc,
-    })
+    return createCalcPerformanceResult({ ...cycles, gc })
   })
+}
+
+function runCyclesRounds({
+  funcs,
+  markStart,
+  markEnd,
+  isRoundNeeded,
+}: CyclesRounds): void {
+  do {
+    for (let i = 0, len = funcs.length; i < len; i++) {
+      const func = funcs[i]
+      markStart()
+      func()
+      markEnd()
+    }
+  } while (isRoundNeeded())
+}
+
+function runGcChecks({
+  funcs,
+  checkStart,
+  checkEnd,
+  isRoundNeeded,
+}: GcChecks): void {
+  do {
+    for (let i = 0, len = funcs.length; i < len; i++) {
+      const func = funcs[i]
+      checkStart()
+      func()
+      checkEnd(i)
+    }
+  } while (isRoundNeeded())
 }

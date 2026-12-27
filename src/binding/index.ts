@@ -1,47 +1,23 @@
-import binding, { ThreadPriority, ProcessPriority } from './binding'
+import { binding } from './binding'
 
-const {
+export { isWin, ThreadPriority, ProcessPriority } from './binding'
+
+export const {
   init,
-  mark0,
-  mark1,
+  markStart,
+  markEnd,
   minCycles,
   rdtsc,
-  setThreadPriority,
   getThreadPriority,
-  setProcessPriority,
+  setThreadPriority,
   getProcessPriority,
-  isWin,
+  setProcessPriority,
   addGcCallbacks,
   bytesMark,
   allocatedBytesSinceMark,
-  youngGenerationCapacity,
-  gcLastCycles,
   promotedBytesSinceMark,
   allocatedInOldGenerationBytesSinceMark,
   fullGcCount,
+  gcLastCycles,
   youngGcCount,
 } = binding
-
-export {
-  init,
-  mark0,
-  mark1,
-  minCycles,
-  rdtsc,
-  ThreadPriority,
-  ProcessPriority,
-  setThreadPriority,
-  getThreadPriority,
-  setProcessPriority,
-  getProcessPriority,
-  isWin,
-  addGcCallbacks,
-  bytesMark,
-  allocatedBytesSinceMark,
-  youngGenerationCapacity,
-  gcLastCycles,
-  promotedBytesSinceMark,
-  allocatedInOldGenerationBytesSinceMark,
-  fullGcCount,
-  youngGcCount,
-}
