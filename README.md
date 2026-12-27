@@ -20,6 +20,7 @@ Notice: measure in one thread at a time: threads that measure in parallel take t
 
 Each major version is checked by its tests in the environments below; browsers are not checked. Older environments are not supported, and the install fails on processors other than x86 and 64-bit ARM. When a newer Node.js needs changes in rdtsc, its major version grows
 
+- rdtsc 7: Node.js 22 (V8 12.4), 24 (V8 13.6), and 26 (V8 14.6) on Linux, Windows, and macOS, each on x64 and arm64
 - rdtsc 6: Node.js 22 (V8 12.4) on Linux, Windows, and macOS, each on x64 and arm64
 
 rdtsc throws where it detects that something goes otherwise than in these environments, instead of giving numbers that cannot be trusted
