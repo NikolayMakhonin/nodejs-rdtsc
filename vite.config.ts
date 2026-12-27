@@ -31,6 +31,16 @@ export default defineConfig(({ command }) => ({
       // Without it, the CommonJS build turns import.meta.url into undefined, and createRequire of the binding throws
       platform: 'node',
       external: [...builtinModules, ...builtinModules.map(o => `node:${o}`)],
+      // A cycle of imports must end the build. In a cycle, a module can run before a module that it imports, so a read of
+      // that import can throw or give undefined. The bundler only warns about a cycle, and Vite hides this warning. So
+      // onLog throws an error instead
+      checks: { circularDependency: true },
+      onLog: (level, log, defaultHandler) => {
+        if (log.code === 'CIRCULAR_DEPENDENCY') {
+          throw new Error(log.message)
+        }
+        defaultHandler(level, log)
+      },
       output: [
         {
           format: 'es',

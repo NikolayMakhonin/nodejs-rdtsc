@@ -3,7 +3,7 @@ import type { CalcPerformanceResult, CalcPerformanceValues } from './types'
 /** Cycles measured by calcPerformance */
 export type CyclesMeasurement = {
   calcInfo: CalcPerformanceResult['calcInfo']
-  /** Minimum cycles of one call of each function, without garbage collection */
+  /** The fewest cycles of one call of each function, without garbage collection */
   logicCycles: bigint[]
 }
 

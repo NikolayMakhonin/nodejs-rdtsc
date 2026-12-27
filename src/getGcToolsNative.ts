@@ -70,7 +70,7 @@ function createGcToolsNative(): GcTools {
   }
 }
 
-// A library cannot require starting Node with --expose-gc, so the flag is set here. The gc function appears only
+// A library cannot require starting Node.js with --expose-gc, so the flag is set here. The gc function appears only
 // in contexts created after that, so a new vm context is created to get it
 function exposeGc(): NodeJS.GCFunction {
   v8.setFlagsFromString('--expose-gc')

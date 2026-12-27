@@ -73,8 +73,8 @@ export type CalcPerformanceArgs = {
    * With null, the memory is not measured, and gc of the result is null.
    * calcPerformance throws where it cannot trust a value of the memory.
    * The first call with timeGc in a thread also measures cyclesPerByte of the result, which takes some tenths of a
-   * second more. In Node, it also runs v8.setFlagsFromString('--expose-gc') for the whole process, to be able to force
-   * collections. After that, every new vm context has the global function gc
+   * second more. In Node.js, it also runs v8.setFlagsFromString('--expose-gc') for the whole process, to be able to
+   * force collections. After that, every new vm context has the global function gc
    */
   timeGc: null | number
   /** The functions to measure, called in turn. absoluteDiff of the result compares the others with the first one */
