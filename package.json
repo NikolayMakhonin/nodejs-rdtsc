@@ -84,7 +84,7 @@
   },
   "scripts": {
     "========================= install =========================": "",
-    "install": "npm run build:gyp",
+    "install": "node-gyp rebuild",
     "prepublishOnly": "run-s check build test",
     "prepare": "node .husky/install.mjs",
     "install:playwright": "pnpm exec playwright install --with-deps",

@@ -30,6 +30,15 @@ rdtsc throws where it detects that something goes otherwise than in these enviro
 npm i rdtsc
 ```
 
+The install compiles the native code of rdtsc on your computer, so it needs Python and C++ build tools. The [instructions of node-gyp](https://github.com/nodejs/node-gyp#installation), the tool that compiles it, tell how to get them on each system. The package manager brings node-gyp itself. If node-gyp does not find your Visual Studio, update npm or pnpm, because an old one brings a node-gyp that does not know a new Visual Studio
+
+Newer package managers run the install script of a package only after you allow it. Until then, rdtsc works in browsers, but its import in Node.js throws an error. How to allow it:
+
+- npm 12 and later: after the install, run `npm install-scripts approve rdtsc`, then `npm rebuild rdtsc`
+- pnpm 10 and later: install by `pnpm add --allow-build=rdtsc rdtsc`
+- Yarn 4.14 and later: add `"dependenciesMeta": { "rdtsc": { "built": true } }` to the `package.json` in the root of your project, then run `yarn add rdtsc`
+- Bun: install by `bun add --trust rdtsc`
+
 [Migration guide](MIGRATION.md) for updates to a new major version
 
 # Features
