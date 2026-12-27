@@ -19,6 +19,7 @@ const FILES = [
   'src/validateCalcPerformanceArgs.*',
   'src/createCalcPerformanceResult.*',
   'src/getGcToolsNative.*',
+  'src/createGcChecks.*',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = ['**/*.{test,node,browser}.ts', '**/-test/**/*.ts']

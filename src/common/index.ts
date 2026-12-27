@@ -4,7 +4,7 @@ export { calcPerformanceAsync } from '../calcPerformanceAsync'
 
 export { rdtscJs } from '../rdtscJs'
 
-export { isGcToolsSupported } from '../isGcToolsSupported'
+export { isGcToolsSupported } from '../gcToolsDefault'
 
 export type {
   CalcPerformanceArgs,

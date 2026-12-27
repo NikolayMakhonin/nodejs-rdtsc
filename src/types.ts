@@ -43,7 +43,10 @@ export type GcTools = {
    * second, and every later call returns the same value
    */
   getCyclesPerByte: () => number
-  /** Runs a young garbage collection; throws if none ran */
+  /**
+   * Runs a young garbage collection, and throws if the runtime runs none. A full one can come before it, which
+   * fullGcCount then counts
+   */
   collectYoungGeneration: () => void
   /**
    * Bytes that young collections moved from the young generation to the old one since bytesMark, less the unused rest
@@ -121,7 +124,10 @@ export type CalcPerformanceGc = {
   logic: CalcPerformanceValues<bigint>
   /** Cycles of the young garbage collections that the objects of the call cause: allocatedBytes * cyclesPerByte */
   memory: CalcPerformanceValues<bigint>
-  /** Bytes that one call allocates in the young generation */
+  /**
+   * Bytes that one call allocates in the young generation. The data of an ArrayBuffer, and of a typed array or a Buffer
+   * of more than 64 bytes, is not included, because V8 keeps it outside of its heap
+   */
   allocatedBytes: CalcPerformanceValues<number>
   /**
    * The part of allocatedBytes that is still alive after young collections right after the call, because the call keeps

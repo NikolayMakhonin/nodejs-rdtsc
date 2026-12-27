@@ -54,8 +54,7 @@ export function calcPerformanceAsync(
 
     let gc: null | GcMeasurement = null
     if (gcTools != null && timeGc != null) {
-      const gcChecks = createGcChecks(gcTools, funcs)
-      const gcEndTime = performance.now() + timeGc
+      const gcChecks = createGcChecks(gcTools, funcs, timeGc)
       do {
         for (let k = 0, len = gcChecks.funcs.length; k < len; k++) {
           const func = gcChecks.funcs[k]
@@ -63,7 +62,7 @@ export function calcPerformanceAsync(
           await func()
           gcChecks.checkEnd(k)
         }
-      } while (performance.now() < gcEndTime || gcChecks.isRoundNeeded())
+      } while (gcChecks.isRoundNeeded())
       gc = gcChecks.getMeasurement()
     }
 

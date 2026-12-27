@@ -23,3 +23,14 @@ const names = Object.keys(ThreadPriority)
 ```ts
 const name = Object.entries(ThreadPriority).find(([, value]) => value === priority)?.[0]
 ```
+
+### `isGcToolsSupported`
+
+This function now only answers. In version 6, its first call in Node.js also turned on the flag `--expose-gc` for the whole process, so every vm context that you created after it had the function `gc`. If your code takes `gc` from such a context, turn on the flag yourself first:
+
+```ts
+v8.setFlagsFromString('--expose-gc')
+const gc = vm.runInNewContext('gc')
+```
+
+A measurement with `timeGc` still turns on the flag.

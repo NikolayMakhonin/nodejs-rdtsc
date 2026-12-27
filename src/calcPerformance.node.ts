@@ -191,7 +191,7 @@ describe('rdtsc > calcPerformance', () => {
             },
           ],
         }),
-      /every check of funcs\[0\] had a full collection/,
+      /uncollectedBytes of funcs\[0\] cannot be measured: each of 20 calls caused a full collection/,
     )
   })
 

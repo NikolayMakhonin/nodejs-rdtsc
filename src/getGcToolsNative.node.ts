@@ -10,7 +10,7 @@ describe('getGcToolsNative', () => {
       await calcMinifiedSize([
         new URL('./getGcToolsNative.ts', import.meta.url),
       ]),
-    ).toBeLessThanOrEqual(896)
+    ).toBeLessThanOrEqual(923)
   })
 
   it('returns the same tools at each call', () => {
@@ -24,12 +24,23 @@ describe('getGcToolsNative', () => {
     expect(getCyclesPerByte()).toBe(cyclesPerByte)
   })
 
-  it('collectYoungGeneration runs a young collection, and throws if V8 runs a full one instead', () => {
-    const { collectYoungGeneration, fullGcCount } = getGcToolsNative()
-    const youngGcCountBefore = youngGcCount()
-    collectYoungGeneration()
-    expect(youngGcCount()).toBe(youngGcCountBefore + 1)
+  it('collectYoungGeneration runs one young collection, also where V8 answers a request with a full one', () => {
+    const { collectYoungGeneration } = getGcToolsNative()
+    const sink: { value: unknown } = { value: null }
+    for (let i = 0; i < 300; i++) {
+      // Two young collections move the array to the old generation, where only a full collection frees it. So the
+      // arrays pile up, and V8 has to run full collections. It ran 6 to 8 of them in place of a requested young one, by
+      // measurement
+      sink.value = new Uint8Array(8 * 1024 * 1024)
+      const youngGcCountBefore = youngGcCount()
+      collectYoungGeneration()
+      collectYoungGeneration()
+      expect(youngGcCount()).toBe(youngGcCountBefore + 2)
+    }
+  })
 
+  it('collectYoungGeneration throws if V8 runs only full collections', () => {
+    const { collectYoungGeneration, fullGcCount } = getGcToolsNative()
     const fullGcCountBefore = fullGcCount()
     v8.setFlagsFromString('--gc-global')
     try {
@@ -39,6 +50,7 @@ describe('getGcToolsNative', () => {
     } finally {
       v8.setFlagsFromString('--no-gc-global')
     }
-    expect(fullGcCount()).toBe(fullGcCountBefore + 1)
+    // One for each of its two requests
+    expect(fullGcCount()).toBe(fullGcCountBefore + 2)
   })
 })

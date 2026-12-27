@@ -28,10 +28,16 @@ function createGcToolsNative(): GcTools {
   const gc = exposeGc()
   addGcCallbacks()
 
-  // Without a young collection the counters would stay as they were, and every call would read as keeping nothing
   function collectYoungGeneration(): void {
     const youngGcCountBefore = youngGcCount()
     gc({ type: 'minor' })
+    if (youngGcCount() === youngGcCountBefore) {
+      // V8 runs a full collection instead when it has prepared one and the memory is far above its limit, which large
+      // typed arrays cause. After that, it runs young ones again
+      // see: https://github.com/nodejs/node/blob/v22.22.2/deps/v8/src/heap/heap.cc#L557-L563
+      gc({ type: 'minor' })
+    }
+    // Without a young collection the counters would stay as they were, and every call would read as keeping nothing
     if (youngGcCount() === youngGcCountBefore) {
       throw new Error(
         "[collectYoungGeneration] gc({type: 'minor'}) ran no young collection",

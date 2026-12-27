@@ -2,68 +2,54 @@ import type { CalcPerformanceArgs, GcTools } from './types'
 import type { GcMeasurement } from './createCalcPerformanceResult'
 
 /**
- * Measures the memory of one call of each function. One check = one call of one function, followed by two forced young
- * collections. Every function is checked many times, and of each of its byte counts the smallest value that two of its
- * checks in a row read is kept: the noise of other code mostly adds bytes to a check, but during a collection V8 also
- * frees the unused rest of the allocation buffers of its background threads, which the old generation counts as used
- * until then, so the uncollected bytes of a single check can be fewer than the call keeps
+ * Measures the bytes that one call of each function takes. A check is one call, made between checkStart and checkEnd. A
+ * round is one check of each of funcs, in their order
  */
 export type GcChecks = {
   /**
-   * The first is an empty function, the others are the given functions. The empty function measures what the checking
-   * code itself allocates (for example, the promise of an await); this is subtracted from the other functions
+   * An empty function, and then the given functions. What the empty function takes belongs to the code around every
+   * call, such as the promise of an await, so getMeasurement leaves it out of the bytes of the others
    */
   funcs: CalcPerformanceArgs['funcs']
-  /** Starts a check: saves the byte counters */
   checkStart: () => void
   /**
-   * Ends the check of funcs[funcIndex]: reads its bytes, forces two young collections, and keeps the smallest values that
-   * two checks of the function in a row read; throws where 20 checks of a function read no value of a count twice in a
-   * row, because then the function does not do the same work on every call
+   * Ends the check of funcs[funcIndex]. Throws if many checks have not shown the bytes of this function, because its
+   * calls take different bytes, or because all of them cause a full collection
    */
   checkEnd: (funcIndex: number) => void
   /**
-   * Whether one more round of checks is needed after timeGc: as long as the last round lowered a minimum, or a function
-   * read values of a count but none twice in a row yet. A function does the same work on every call, so its minimums
-   * stop dropping once it had two checks in a row without noise. The first check of the empty function read 192 more
-   * promoted bytes, and once 1232 more bytes in the old generation, than its later checks, by measurement, and on a slow
-   * runner of the CI its second check read 80 more bytes. A full collection in one check can be a coincidence: after a
-   * full collection V8 raises the limit of the old generation, so the next one needs many checks, and the next rounds
-   * read the values that this check left out; a function with a full collection in every call reads none of them, so
-   * they need no more rounds
+   * Whether another round is needed, because the time is not over, or because the bytes of a function can still turn out
+   * to be fewer. Call it after every round
    */
   isRoundNeeded: () => boolean
-  /** Returns, for each given function, its minimums minus those of the empty function, and the cycles per byte */
+  /**
+   * Returns the bytes of the given functions, and the cycles that a byte costs. Call it when no more rounds are needed.
+   * Throws if a function seems to take fewer bytes than the empty one
+   */
   getMeasurement: () => GcMeasurement
 }
 
 /**
- * Creates the checks of the given functions. The first time, it also measures the cost of a young collection,
- * which takes a while, so start the timer of timeGc after this call
+ * Creates the checks of funcs. Their rounds go on for at least `time` milliseconds, counted from the return of this
+ * function. Its first call in a thread takes some tenths of a second, because it measures the cycles that a byte costs
  */
 export function createGcChecks(
   gcTools: GcTools,
   funcs: CalcPerformanceArgs['funcs'],
+  time: number,
 ): GcChecks {
   const checkedFuncs = [emptyFunc, ...funcs]
-  const allocatedBytes = createByteCount('allocatedBytes', checkedFuncs.length)
-  const uncollectedBytes = createByteCount(
-    'uncollectedBytes',
-    checkedFuncs.length,
-  )
-  const allocatedInOldGenerationBytes = createByteCount(
+  const allocated = createReadings('allocatedBytes', checkedFuncs)
+  const uncollected = createReadings('uncollectedBytes', checkedFuncs)
+  const allocatedInOldGeneration = createReadings(
     'allocatedInOldGenerationBytes',
-    checkedFuncs.length,
+    checkedFuncs,
   )
+  const readings = [...allocated, ...uncollected, ...allocatedInOldGeneration]
   const cyclesPerByte = gcTools.getCyclesPerByte()
-  // Every call comes after two young collections: these two, or the two at the end of the previous check. After two
-  // young collections every older object is either freed or moved to the old generation, so what a call keeps alive
-  // is what the two collections after it move to the old generation
-  gcTools.collectYoungGeneration()
-  gcTools.collectYoungGeneration()
+  // Read after getCyclesPerByte, whose first call takes some tenths of a second
+  const timeEnd = performance.now() + time
   let fullGcCountBefore = 0
-  let hasRoundLoweredMinimum = false
-  let hasLastRoundLoweredMinimum = true
 
   function checkStart(): void {
     fullGcCountBefore = gcTools.fullGcCount()
@@ -71,90 +57,24 @@ export function createGcChecks(
   }
 
   function checkEnd(funcIndex: number): void {
-    // Read before the collections, because the calls of gc allocate bytes of their own
-    const allocatedBytesOfCall = gcTools.allocatedBytesSinceMark()
-    const allocatedInOldGenerationBytesOfCall =
-      gcTools.allocatedInOldGenerationBytesSinceMark()
-    // After two young collections everything that the call keeps is in the old generation, so the bytes moved there
-    // are the bytes that the call keeps. The young generation is left out: V8 counted up to 32 KB of unused space
-    // as used in it after some collections, by measurement
-    gcTools.collectYoungGeneration()
-    gcTools.collectYoungGeneration()
-    // Stored only after the collections. With this store before them, the collections counted 16 more uncollected
-    // bytes in most checks of every function, by measurement
-    keepMinimum(allocatedBytes, funcIndex, allocatedBytesOfCall)
-    // A full collection also frees objects in the old generation, so the uncollected and the old generation bytes
-    // of this check are wrong: they are not kept
-    if (gcTools.fullGcCount() === fullGcCountBefore) {
-      keepMinimum(uncollectedBytes, funcIndex, gcTools.promotedBytesSinceMark())
-      keepMinimum(
-        allocatedInOldGenerationBytes,
-        funcIndex,
-        allocatedInOldGenerationBytesOfCall,
-      )
-    }
-    // The check of the last function ends a round
-    if (funcIndex === checkedFuncs.length - 1) {
-      hasLastRoundLoweredMinimum = hasRoundLoweredMinimum
-      hasRoundLoweredMinimum = false
-    }
-  }
-
-  function isRoundNeeded(): boolean {
-    return (
-      hasLastRoundLoweredMinimum ||
-      hasValuesWithoutMinimum(allocatedBytes) ||
-      hasValuesWithoutMinimum(uncollectedBytes) ||
-      hasValuesWithoutMinimum(allocatedInOldGenerationBytes)
+    const bytes = measureCallBytes(gcTools, fullGcCountBefore)
+    addReading(allocated[funcIndex], bytes.allocated)
+    addReading(uncollected[funcIndex], bytes.uncollected)
+    addReading(
+      allocatedInOldGeneration[funcIndex],
+      bytes.allocatedInOldGeneration,
     )
   }
 
-  // Lowers the minimum exclusively to a value that the previous check of the function read too, because a check alone
-  // can read fewer bytes than the call takes
-  function keepMinimum(
-    count: ByteCount,
-    funcIndex: number,
-    value: number,
-  ): void {
-    if (
-      value === count.lastValues[funcIndex] &&
-      value < count.mins[funcIndex]
-    ) {
-      count.mins[funcIndex] = value
-      hasRoundLoweredMinimum = true
-    }
-    count.lastValues[funcIndex] = value
-    count.checksCounts[funcIndex]++
-    if (
-      count.mins[funcIndex] === Infinity &&
-      count.checksCounts[funcIndex] >= CHECKS_WITHOUT_REPEAT_MAX
-    ) {
-      throw new Error(
-        `[checkEnd] ${CHECKS_WITHOUT_REPEAT_MAX} checks of ${getFuncName(funcIndex)}` +
-          ` never read the same ${count.name} twice in a row;` +
-          ' calcPerformance measures functions that do the same work on every call',
-      )
-    }
+  function isRoundNeeded(): boolean {
+    return performance.now() < timeEnd || readings.some(o => !o.isMinConfirmed)
   }
 
   function getMeasurement(): GcMeasurement {
-    for (let i = 0, len = checkedFuncs.length; i < len; i++) {
-      // No check counted the uncollected bytes of the function if every check had a full collection, in all the rounds
-      // that isRoundNeeded asked for
-      if (uncollectedBytes.checksCounts[i] === 0) {
-        throw new Error(
-          `[getMeasurement] every check of ${getFuncName(i)}` +
-            ' had a full collection, so its uncollected bytes cannot be measured;' +
-            ' a function that causes a full collection in every call can be measured with timeGc null only',
-        )
-      }
-    }
     return {
-      allocatedBytes: getBytesOfFuncs(allocatedBytes),
-      uncollectedBytes: getBytesOfFuncs(uncollectedBytes),
-      allocatedInOldGenerationBytes: getBytesOfFuncs(
-        allocatedInOldGenerationBytes,
-      ),
+      allocatedBytes: getFuncsBytes(allocated),
+      uncollectedBytes: getFuncsBytes(uncollected),
+      allocatedInOldGenerationBytes: getFuncsBytes(allocatedInOldGeneration),
       cyclesPerByte,
     }
   }
@@ -168,83 +88,125 @@ export function createGcChecks(
   }
 }
 
-// After this many checks of a count without a value read twice in a row, the function does not do the same work on
-// every call. By measurement under Node 22, the most frequent value of a count covered 96-100% of the checks of a
-// function; even with a quarter of the checks disturbed, a function that does the same work on every call reads no
-// value twice in a row in 20 checks with a chance below 0.0001
+/** The bytes that one call has taken. Null stands for bytes that a full collection has made unknown */
+type CallBytes = {
+  allocated: number
+  uncollected: null | number
+  allocatedInOldGeneration: null | number
+}
+
+// Measures the call that has run since gcTools.bytesMark. At that moment, the number of full collections was
+// fullGcCountBefore
+function measureCallBytes(
+  gcTools: GcTools,
+  fullGcCountBefore: number,
+): CallBytes {
+  // Read before the collections, because the calls of gc allocate bytes of their own
+  const allocated = gcTools.allocatedBytesSinceMark()
+  const allocatedInOldGeneration =
+    gcTools.allocatedInOldGenerationBytesSinceMark()
+  // Two young collections empty the young generation: they free what nothing uses, and move the rest to the old
+  // generation. The check before has emptied it too, so what they move is what this call has left in use. The size of
+  // the young generation cannot tell this: after some collections, V8 counts up to 32 KB of unused space there as used,
+  // by measurement
+  gcTools.collectYoungGeneration()
+  gcTools.collectYoungGeneration()
+  // A full collection also frees old objects, so the size of the old generation no longer tells what the call has added
+  const hasFullGc = gcTools.fullGcCount() !== fullGcCountBefore
+  return {
+    allocated,
+    uncollected: hasFullGc ? null : gcTools.promotedBytesSinceMark(),
+    allocatedInOldGeneration: hasFullGc ? null : allocatedInOldGeneration,
+  }
+}
+
+/** What the checks of one function have read for one of the three kinds of bytes */
+type Readings = {
+  /** The kind of bytes and the function, for messages, such as allocatedBytes of funcs[0] */
+  name: string
+  /** Number of checks, also of those that could not read these bytes */
+  checksCount: number
+  /** The last reading, NaN before the first one */
+  last: number
+  /** The smallest number that two readings in a row gave, Infinity until then */
+  min: number
+  /** Whether a later reading was not smaller than min, so that no more rounds are needed */
+  isMinConfirmed: boolean
+}
+
+// Creates the readings of one kind of bytes for each of the checked functions, the first of which is the empty one
+function createReadings(
+  bytesName: string,
+  checkedFuncs: CalcPerformanceArgs['funcs'],
+): Readings[] {
+  return checkedFuncs.map((_, i) => {
+    const funcName = i === 0 ? 'the empty function' : `funcs[${i - 1}]`
+    return {
+      name: `${bytesName} of ${funcName}`,
+      checksCount: 0,
+      // NaN and Infinity also make V8 store the numbers of these two fields in the object itself. In a field that began
+      // with null, a number above 2^31 would be an object of its own, whose 16 bytes the next check would count, by
+      // measurement
+      last: NaN,
+      min: Infinity,
+      isMinConfirmed: false,
+    }
+  })
+}
+
+// Adds the reading of one check, or null if the check has none. The bytes of a call are the smallest number that two
+// readings in a row gave. The smallest, because a reading can be too large: V8 adds bytes of its own, such as compiled
+// code, and the first check also counts the objects that earlier code has left. Two in a row, because a reading can be
+// too small as well: during a collection, V8 frees the unused rest of the allocation buffers of its background threads,
+// which it has counted as used before
+function addReading(readings: Readings, bytes: null | number): void {
+  readings.checksCount++
+  if (bytes != null) {
+    // By measurement, the first check of a function reads too much, and sometimes the second one too. So two equal
+    // readings can still be too large, and the rounds go on until a later one is not smaller
+    if (bytes >= readings.min) {
+      readings.isMinConfirmed = true
+    }
+    if (bytes === readings.last) {
+      readings.min = Math.min(readings.min, bytes)
+    }
+    readings.last = bytes
+  }
+  if (
+    readings.min === Infinity &&
+    readings.checksCount === CHECKS_WITHOUT_REPEAT_MAX
+  ) {
+    const reason = Number.isNaN(readings.last)
+      ? `each of ${CHECKS_WITHOUT_REPEAT_MAX} calls caused a full collection;` +
+        ' with timeGc null, calcPerformance measures only the cycles'
+      : `${CHECKS_WITHOUT_REPEAT_MAX} calls never showed the same number twice in a row;` +
+        ' a measured function has to do the same work on every call'
+    throw new Error(`[checkEnd] ${readings.name} cannot be measured: ${reason}`)
+  }
+}
+
+// A function that does the same work on every call repeats a reading long before this many checks. By measurement, 96 to
+// 100% of its readings are equal, and fewer than a fifth of its checks have a full collection, also if every call
+// creates 128 MB. So the chance that 20 checks show no two equal readings in a row is below 1 in 100 million. If a
+// quarter of the readings were disturbed, it would be 1 in 2700
 const CHECKS_WITHOUT_REPEAT_MAX = 20
 
 function emptyFunc(): void {
-  // Does nothing: its values are what the checking code itself adds
+  // Does nothing, so a check of it shows the bytes that the code around a call takes
 }
 
-// The minimums of the given functions minus that of the empty function. They cannot be negative: the empty function
-// does nothing, and every check runs the same code around the call
-function getBytesOfFuncs(count: ByteCount): number[] {
-  const emptyFuncBytes = getMinimum(count, 0)
-  const bytesOfFuncs: number[] = []
-  for (let i = 1, len = count.mins.length; i < len; i++) {
-    const bytes = getMinimum(count, i) - emptyFuncBytes
+// Returns the bytes of the given functions without those of the empty function, which the code around every call takes
+function getFuncsBytes([
+  emptyFuncReadings,
+  ...funcsReadings
+]: Readings[]): number[] {
+  return funcsReadings.map(o => {
+    const bytes = o.min - emptyFuncReadings.min
     if (bytes < 0) {
       throw new Error(
-        `[getMeasurement] ${count.name} of funcs[${i - 1}] (${bytes}) are below those of the empty function`,
+        `[getMeasurement] ${o.name} (${bytes}) are below those of the empty function`,
       )
     }
-    bytesOfFuncs.push(bytes)
-  }
-  return bytesOfFuncs
-}
-
-// The minimum is missing exclusively where the rounds of checks ended before isRoundNeeded allowed it, because
-// isRoundNeeded asks for rounds until every function read a value twice in a row
-function getMinimum(count: ByteCount, funcIndex: number): number {
-  const min = count.mins[funcIndex]
-  if (min === Infinity) {
-    throw new Error(
-      `[getMeasurement] no two checks of ${getFuncName(funcIndex)} in a row read the same ${count.name}`,
-    )
-  }
-  return min
-}
-
-// The name of a checked function in messages: the first is the empty function, the others are the given functions
-function getFuncName(funcIndex: number): string {
-  return funcIndex === 0 ? 'the empty function' : `funcs[${funcIndex - 1}]`
-}
-
-// Whether a function read values of the count, but no value twice in a row yet
-function hasValuesWithoutMinimum(count: ByteCount): boolean {
-  for (let i = 0, len = count.mins.length; i < len; i++) {
-    if (count.checksCounts[i] > 0 && count.mins[i] === Infinity) {
-      return true
-    }
-  }
-  return false
-}
-
-/** One byte count of all checked functions: allocated, uncollected, or allocated in the old generation */
-type ByteCount = {
-  /** The name of the count in the result and in messages */
-  name: string
-  /** For each function, the smallest value that two of its checks in a row read; Infinity until two of them do */
-  mins: number[]
-  /** For each function, the value that its last check of the count read; NaN before its first check */
-  lastValues: number[]
-  /** For each function, the number of its checks that read the count */
-  checksCounts: number[]
-}
-
-function createByteCount(name: string, funcsCount: number): ByteCount {
-  const count: ByteCount = {
-    name,
-    mins: [],
-    lastValues: [],
-    checksCounts: [],
-  }
-  for (let i = 0; i < funcsCount; i++) {
-    count.mins.push(Infinity)
-    count.lastValues.push(NaN)
-    count.checksCounts.push(0)
-  }
-  return count
+    return bytes
+  })
 }

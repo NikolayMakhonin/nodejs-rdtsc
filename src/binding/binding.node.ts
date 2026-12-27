@@ -3,6 +3,7 @@ import { once } from 'events'
 import * as os from 'os'
 import { promisify } from 'util'
 import { Worker } from 'worker_threads'
+import { delay } from '@flemist/simple-utils'
 import { calcMinifiedSize } from '@flemist/simple-utils/node'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import {
@@ -196,9 +197,7 @@ async function expectCounterGrows(readCounter: () => bigint): Promise<void> {
   const cyclesStart = readCounter()
   expect(cyclesStart).toBeGreaterThan(0)
   // Without a pause, two readings can be equal, because on arm64 one step of the counter can be longer than a call
-  await new Promise(resolve => {
-    setTimeout(resolve, 1)
-  })
+  await delay(1)
   expect(readCounter()).toBeGreaterThan(cyclesStart)
 }
 
