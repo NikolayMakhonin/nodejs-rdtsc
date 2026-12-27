@@ -11,8 +11,9 @@ import type { CalcPerformanceArgs, CalcPerformanceResult } from './types'
 export function calcPerformance(
   args: CalcPerformanceArgs,
 ): CalcPerformanceResult {
-  const { counter, startCyclesRounds, startGcChecks } = prepareMeasurement(args)
-  return counter.runInRealtimePriority(() => {
+  const { runInRealtimePriority, startCyclesRounds, startGcChecks } =
+    prepareMeasurement(args)
+  return runInRealtimePriority(() => {
     const cyclesRounds = startCyclesRounds()
     runCyclesRounds(cyclesRounds)
     const cycles = cyclesRounds.getMeasurement()
@@ -29,16 +30,16 @@ export function calcPerformance(
 
 function runCyclesRounds({
   funcs,
-  mark0,
-  mark1,
+  markStart,
+  markEnd,
   isRoundNeeded,
 }: CyclesRounds): void {
   do {
     for (let i = 0, len = funcs.length; i < len; i++) {
       const func = funcs[i]
-      mark0()
+      markStart()
       func()
-      mark1()
+      markEnd()
     }
   } while (isRoundNeeded())
 }

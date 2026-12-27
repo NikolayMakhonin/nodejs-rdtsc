@@ -15,7 +15,7 @@ if (process?.versions?.node == null) {
 
 export { calcPerformance } from '../calcPerformance'
 export { calcPerformanceAsync } from '../calcPerformanceAsync'
-export { isGcToolsSupported } from '../gcToolsDefault'
+export { canMeasureMemory } from '../gcToolsDefault'
 export { rdtscJs } from '../rdtscJs'
 
 export type {

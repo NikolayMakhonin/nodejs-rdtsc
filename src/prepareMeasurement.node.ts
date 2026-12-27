@@ -11,12 +11,11 @@ describe('prepareMeasurement', () => {
   function createCounter(): Rdtsc {
     return {
       init: vi.fn(),
-      mark0: () => {},
-      mark1: () => {},
+      markStart: () => {},
+      markEnd: () => {},
       minCycles: () => [0n, 0n],
       rdtsc: () => 0n,
-      runInRealtimePriority: (func: () => unknown) => func(),
-    } as unknown as Rdtsc
+    }
   }
 
   it('size', async () => {
@@ -24,26 +23,46 @@ describe('prepareMeasurement', () => {
       await calcMinifiedSize([
         new URL('./prepareMeasurement.ts', import.meta.url),
       ]),
-    ).toBeLessThanOrEqual(446)
+    ).toBeLessThanOrEqual(510)
   })
 
   it('takes the argument rdtsc, or the default counter without it', () => {
     const args = { time: 1, timeGc: null, funcs }
+
+    function expectCounter(rdtsc: undefined | null | Rdtsc, expected: Rdtsc) {
+      const { startCyclesRounds } = prepareMeasurement({ ...args, rdtsc })
+      expect(startCyclesRounds().markStart).toBe(expected.markStart)
+    }
+
     const counter = createCounter()
     expect(() => prepareMeasurement(args)).toThrow('no default rdtsc')
-    expect(prepareMeasurement({ ...args, rdtsc: counter }).counter).toBe(
-      counter,
-    )
+    expectCounter(counter, counter)
 
     const counterDefault = createCounter()
     setRdtscDefault(counterDefault)
-    expect(prepareMeasurement(args).counter).toBe(counterDefault)
-    expect(prepareMeasurement({ ...args, rdtsc: null }).counter).toBe(
-      counterDefault,
+    expectCounter(undefined, counterDefault)
+    expectCounter(null, counterDefault)
+    expectCounter(counter, counter)
+  })
+
+  it('runInRealtimePriority is the one of the counter, or only calls func if the counter has none', () => {
+    const args = { time: 1, timeGc: null, funcs }
+
+    function getRunInRealtimePriority(
+      runInRealtimePriority: Rdtsc['runInRealtimePriority'],
+    ) {
+      const rdtsc = { ...createCounter(), runInRealtimePriority }
+      return prepareMeasurement({ ...args, rdtsc }).runInRealtimePriority
+    }
+
+    const runInRealtimePriority = vi.fn()
+    expect(getRunInRealtimePriority(runInRealtimePriority)).toBe(
+      runInRealtimePriority,
     )
-    expect(prepareMeasurement({ ...args, rdtsc: counter }).counter).toBe(
-      counter,
-    )
+
+    const result = {}
+    expect(getRunInRealtimePriority(undefined)(() => result)).toBe(result)
+    expect(getRunInRealtimePriority(null)(() => result)).toBe(result)
   })
 
   it('startCyclesRounds starts to measure funcs for time', () => {

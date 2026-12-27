@@ -14,7 +14,7 @@ describe('rdtsc/node', () => {
         'calcPerformanceAsync',
         'getProcessPriority',
         'getThreadPriority',
-        'isGcToolsSupported',
+        'canMeasureMemory',
         'isWin',
         'rdtsc',
         'rdtscJs',
@@ -29,6 +29,6 @@ describe('rdtsc/node', () => {
   it('measures by the native counter and measures memory by default', () => {
     expect(getRdtscDefault()).toBe(entry.rdtscNative)
     expect(getGcToolsDefault()).toBe(getGcToolsNative())
-    expect(entry.isGcToolsSupported()).toBe(true)
+    expect(entry.canMeasureMemory()).toBe(true)
   })
 })

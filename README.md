@@ -59,7 +59,7 @@ With `timeGc`, it then measures the memory. For `timeGc` more milliseconds, it c
 - `memory` - `allocatedBytes` times `cyclesPerByte`: the cycles of the young collections that the call causes
 - `logic` - the cycles of the call itself, so that `cycles` is `logic` plus `memory`
 
-`allocatedInOldGenerationBytes` has no price in `memory`, because these bytes burden the full collections, whose price is not measured. The memory can be measured in Node only: `isGcToolsSupported()` tells whether it can, and where it cannot, `gc` is null. A measurement with `timeGc` throws where a value would be wrong, instead of giving it: under the young mark-sweep of V8 (`node --minor-ms`), for a function that causes a full collection in every call, for a function whose calls take different bytes, and where V8 counts its heap otherwise than in the verified environments. To force collections, the first measurement of the memory in Node turns on `--expose-gc` for the process, so `gc` also appears in the contexts created after it
+`allocatedInOldGenerationBytes` has no price in `memory`, because these bytes burden the full collections, whose price is not measured. The memory can be measured in Node only: `canMeasureMemory()` tells whether it can, and where it cannot, `gc` is null. A measurement with `timeGc` throws where a value would be wrong, instead of giving it: under the young mark-sweep of V8 (`node --minor-ms`), for a function that causes a full collection in every call, for a function whose calls take different bytes, and where V8 counts its heap otherwise than in the verified environments. To force collections, the first measurement of the memory in Node turns on `--expose-gc` for the process, so `gc` also appears in the contexts created after it
 
 ### Syntax
 

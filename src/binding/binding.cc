@@ -34,13 +34,13 @@ namespace {
 		uint64_t* funcsMinCycles;
 		// 0 before init
 		uint32_t funcsCount;
-		// The function that the next mark1 belongs to
+		// The function that the next markEnd belongs to
 		uint32_t funcIndex;
 		// The cycles of all garbage collections in this thread
 		uint64_t gcCycles;
-		// The counter and gcCycles at the last mark0
-		uint64_t mark0Cycles;
-		uint64_t mark0GcCycles;
+		// The counter and gcCycles at the last markStart
+		uint64_t markStartCycles;
+		uint64_t markStartGcCycles;
 	};
 	thread_local Marks marks;
 	// The memory that funcsMinCycles points to
@@ -64,22 +64,22 @@ namespace {
 		addGcCallbacksOnce(isolate);
 	}
 
-	void mark0(const FunctionCallbackInfo<Value>& args) {
-		marks.mark0GcCycles = marks.gcCycles;
+	void markStart(const FunctionCallbackInfo<Value>& args) {
+		marks.markStartGcCycles = marks.gcCycles;
 		// Read last, so that the rest of this function does not count as time of the call
-		marks.mark0Cycles = readCounter();
+		marks.markStartCycles = readCounter();
 	}
 
-	void mark1(const FunctionCallbackInfo<Value>& args) {
+	void markEnd(const FunctionCallbackInfo<Value>& args) {
 		// Read first, so that the rest of this function does not count as time of the call
-		uint64_t mark1Cycles = readCounter();
+		uint64_t markEndCycles = readCounter();
 		if (marks.funcsCount == 0) {
-			throwError(args.GetIsolate(), "mark1", "init has not been called in this thread");
+			throwError(args.GetIsolate(), "markEnd", "init has not been called in this thread");
 			return;
 		}
 		// Subtracts the garbage collections that ran during the call, so that the result is the time of the call's own
 		// code. calcPerformance measures the cost of garbage collection separately (timeGc)
-		uint64_t cycles = mark1Cycles - marks.mark0Cycles - (marks.gcCycles - marks.mark0GcCycles);
+		uint64_t cycles = markEndCycles - marks.markStartCycles - (marks.gcCycles - marks.markStartGcCycles);
 		uint64_t& funcMinCycles = marks.funcsMinCycles[marks.funcIndex];
 		if (cycles < funcMinCycles) {
 			funcMinCycles = cycles;
@@ -227,7 +227,7 @@ namespace {
 	}
 
 	void gcPrologue(Isolate* isolate, GCType type, GCCallbackFlags flags) {
-		// Read first: reading the heap statistics below also takes time, and mark1 must subtract that time
+		// Read first: reading the heap statistics below also takes time, and markEnd must subtract that time
 		// from the call too
 		gcStartCycles = readCounter();
 		usedBytesBeforeGc = getUsedBytes(isolate);
@@ -269,7 +269,7 @@ namespace {
 		return -1;
 	}
 
-	// Adds the callbacks once per thread. init calls it, so that mark1 can subtract collections; addGcCallbacks
+	// Adds the callbacks once per thread. init calls it, so that markEnd can subtract collections; addGcCallbacks
 	// calls it, so that the byte counters work before the first init
 	void addGcCallbacksOnce(Isolate* isolate) {
 		if (gcCallbacksAdded) {
@@ -368,8 +368,8 @@ namespace {
 // docs: https://nodejs.org/api/addons.html#worker-support
 NODE_MODULE_INIT() {
 	NODE_SET_METHOD(exports, "init", init);
-	NODE_SET_METHOD(exports, "mark0", mark0);
-	NODE_SET_METHOD(exports, "mark1", mark1);
+	NODE_SET_METHOD(exports, "markStart", markStart);
+	NODE_SET_METHOD(exports, "markEnd", markEnd);
 	NODE_SET_METHOD(exports, "minCycles", minCycles);
 	NODE_SET_METHOD(exports, "rdtsc", rdtsc);
 	NODE_SET_METHOD(exports, "getThreadPriority", getThreadPriority);

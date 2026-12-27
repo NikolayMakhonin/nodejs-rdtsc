@@ -11,7 +11,7 @@ export function setGcToolsDefault(getGcTools: () => GcTools): void {
 }
 
 /** Whether this runtime can measure memory, which the argument timeGc asks for. Node.js can, browsers cannot */
-export function isGcToolsSupported(): boolean {
+export function canMeasureMemory(): boolean {
   return gcToolsGetter != null
 }
 

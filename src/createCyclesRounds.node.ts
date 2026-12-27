@@ -8,15 +8,14 @@ describe('createCyclesRounds', () => {
   // The present time in milliseconds
   let time = TIME_START
   const readClock = vi.fn(() => time)
-  const counter = {
+  const counter: Rdtsc = {
     init: vi.fn(),
-    mark0: () => {},
-    mark1: () => {},
+    markStart: () => {},
+    markEnd: () => {},
     minCycles: () => [5n, 7n],
     // Counts 100 cycles per millisecond
     rdtsc: () => BigInt(Math.round(time * 100)),
-    runInRealtimePriority: (func: () => unknown) => func(),
-  } as unknown as Rdtsc
+  }
 
   beforeEach(() => {
     // Also gives readClock its first implementation back, which a test can replace
@@ -34,7 +33,7 @@ describe('createCyclesRounds', () => {
       await calcMinifiedSize([
         new URL('./createCyclesRounds.ts', import.meta.url),
       ]),
-    ).toBeLessThanOrEqual(489)
+    ).toBeLessThanOrEqual(501)
   })
 
   it('measures the calls of the functions by the counter', () => {
@@ -49,8 +48,8 @@ describe('createCyclesRounds', () => {
     const cyclesRounds = createCyclesRounds(counter, funcs, 10)
     expect(counter.init).toHaveBeenCalledExactlyOnceWith(2)
     expect(cyclesRounds.funcs).toBe(funcs)
-    expect(cyclesRounds.mark0).toBe(counter.mark0)
-    expect(cyclesRounds.mark1).toBe(counter.mark1)
+    expect(cyclesRounds.markStart).toBe(counter.markStart)
+    expect(cyclesRounds.markEnd).toBe(counter.markEnd)
 
     expect(runRounds(cyclesRounds)).toBe(4)
     expect(cyclesRounds.getMeasurement()).toStrictEqual({
@@ -130,16 +129,16 @@ describe('createCyclesRounds', () => {
 /** Runs the rounds as calcPerformance does, and returns their number */
 function runRounds({
   funcs,
-  mark0,
-  mark1,
+  markStart,
+  markEnd,
   isRoundNeeded,
 }: CyclesRounds): number {
   let roundsCount = 0
   do {
     for (let i = 0; i < funcs.length; i++) {
-      mark0()
+      markStart()
       funcs[i]()
-      mark1()
+      markEnd()
     }
     roundsCount++
   } while (isRoundNeeded())

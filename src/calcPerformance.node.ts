@@ -32,7 +32,7 @@ it('size', async () => {
       new URL('./calcPerformance.ts', import.meta.url),
       new URL('./calcPerformanceAsync.ts', import.meta.url),
     ]),
-  ).toBeLessThanOrEqual(1238)
+  ).toBeLessThanOrEqual(1234)
 })
 
 describe('with a fake counter', () => {
@@ -44,21 +44,21 @@ describe('with a fake counter', () => {
   let allocatedBytes = 0
   let allocatedBytesAtMark = 0
 
-  const counter = {
-    init: (count: number) => {
+  const counter: Rdtsc = {
+    init: count => {
       log.push(`init ${count}`)
       funcsCount = count
     },
-    mark0: () => log.push('mark0'),
-    mark1: () => log.push('mark1'),
+    markStart: () => log.push('markStart'),
+    markEnd: () => log.push('markEnd'),
     minCycles: () => [10n, 30n].slice(0, funcsCount),
     // Counts 8 cycles per millisecond
     rdtsc: () => BigInt(time * 8),
-    runInRealtimePriority: (func: () => unknown) => {
+    runInRealtimePriority: <T>(func: () => T) => {
       log.push('priority')
       return func()
     },
-  } as unknown as Rdtsc
+  }
 
   const gcTools: GcTools = {
     getCyclesPerByte: () => 0.5,
@@ -109,7 +109,14 @@ describe('with a fake counter', () => {
         timeGc: null,
         funcs,
       })
-      const round = ['mark0', 'func 0', 'mark1', 'mark0', 'func 1', 'mark1']
+      const round = [
+        'markStart',
+        'func 0',
+        'markEnd',
+        'markStart',
+        'func 1',
+        'markEnd',
+      ]
       expect(log).toStrictEqual(['priority', 'init 2', ...round, ...round])
       expect(result).toStrictEqual({
         calcInfo: {
@@ -135,8 +142,8 @@ describe('with a fake counter', () => {
         funcs,
       })
       const cyclesRound = [
-        ...['mark0', 'func 0', 'mark1'],
-        ...['mark0', 'func 1', 'mark1'],
+        ...['markStart', 'func 0', 'markEnd'],
+        ...['markStart', 'func 1', 'markEnd'],
       ]
       const gcRound = [
         ...['checkStart', 'checkEnd'],
@@ -208,7 +215,7 @@ describe('with a fake counter', () => {
     expect(log).toStrictEqual([
       'priority',
       'init 1',
-      ...['mark0', 'start', 'end', 'mark1'],
+      ...['markStart', 'start', 'end', 'markEnd'],
       ...gcRound,
       ...gcRound,
       ...gcRound,

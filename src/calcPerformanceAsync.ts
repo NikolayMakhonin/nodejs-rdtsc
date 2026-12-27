@@ -8,8 +8,9 @@ import type { CalcPerformanceArgs, CalcPerformanceResult } from './types'
 export async function calcPerformanceAsync(
   args: CalcPerformanceArgs,
 ): Promise<CalcPerformanceResult> {
-  const { counter, startCyclesRounds, startGcChecks } = prepareMeasurement(args)
-  return counter.runInRealtimePriority(async () => {
+  const { runInRealtimePriority, startCyclesRounds, startGcChecks } =
+    prepareMeasurement(args)
+  return runInRealtimePriority(async () => {
     const cyclesRounds = startCyclesRounds()
     await runCyclesRounds(cyclesRounds)
     const cycles = cyclesRounds.getMeasurement()
@@ -28,16 +29,16 @@ export async function calcPerformanceAsync(
 
 async function runCyclesRounds({
   funcs,
-  mark0,
-  mark1,
+  markStart,
+  markEnd,
   isRoundNeeded,
 }: CyclesRounds): Promise<void> {
   do {
     for (let i = 0, len = funcs.length; i < len; i++) {
       const func = funcs[i]
-      mark0()
+      markStart()
       await func()
-      mark1()
+      markEnd()
     }
   } while (isRoundNeeded())
 }

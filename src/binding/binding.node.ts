@@ -11,8 +11,8 @@ import {
   getThreadPriority,
   init,
   isWin,
-  mark0,
-  mark1,
+  markStart,
+  markEnd,
   minCycles,
   ProcessPriority,
   rdtsc,
@@ -29,7 +29,7 @@ describe('binding', () => {
         new URL('./binding.ts', import.meta.url),
         new URL('./index.ts', import.meta.url),
       ]),
-    ).toBeLessThanOrEqual(1231)
+    ).toBeLessThanOrEqual(1243)
   })
 
   it('rdtsc grows with time', async () => {
@@ -45,7 +45,7 @@ describe('binding', () => {
     await expectCounterGrows(secondRdtsc)
   })
 
-  describe('init, mark0, mark1, minCycles', () => {
+  describe('init, markStart, markEnd, minCycles', () => {
     it('minCycles returns the fewest cycles of each function, whose calls take turns', () => {
       init(2)
       for (const time of [3, 0, 3]) {
@@ -74,12 +74,12 @@ describe('binding', () => {
       }
     })
 
-    it('mark1 throws in a thread without init, also after init in another one', async () => {
+    it('markEnd throws in a thread without init, also after init in another one', async () => {
       init(1)
       const worker = new Worker(
         `const { parentPort, workerData } = require('worker_threads')
         try {
-          require(workerData).mark1()
+          require(workerData).markEnd()
           parentPort.postMessage('no error')
         } catch (err) {
           parentPort.postMessage(err.message)
@@ -87,7 +87,7 @@ describe('binding', () => {
         { eval: true, workerData: bindingPath },
       )
       const [message] = (await once(worker, 'message')) as [string]
-      expect(message).toBe('[mark1] init has not been called in this thread')
+      expect(message).toBe('[markEnd] init has not been called in this thread')
     })
 
     it('minCycles throws if a function has not been measured since init', () => {
@@ -203,12 +203,12 @@ async function expectCounterGrows(readCounter: () => bigint): Promise<void> {
 
 /** Measures one call of a function that takes the given number of milliseconds */
 function measureWait(time: number): void {
-  mark0()
+  markStart()
   const timeEnd = performance.now() + time
   while (performance.now() < timeEnd) {
     // Waits without a sleep, whose end the system can delay by many milliseconds
   }
-  mark1()
+  markEnd()
 }
 
 type TestPriorityArgs<Priority> = {

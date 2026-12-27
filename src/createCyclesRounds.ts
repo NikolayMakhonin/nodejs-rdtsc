@@ -3,12 +3,13 @@ import type { CalcPerformanceArgs, Rdtsc } from './types'
 
 /**
  * Measures the cycles that one call of each function takes. A round is one call of each of funcs, in their order, every
- * call between mark0 and mark1.
- * The loop that runs the rounds takes cycles too, and a slow call of mark1 even counts as time of the function. So take
- * the marks out of this object before the loop, and let the loop run nothing else. By measurement, an iteration took
- * 11% more cycles when the loop read the marks as properties, and 43% more after the same loop had also run GcChecks
+ * call between markStart and markEnd.
+ * The loop that runs the rounds takes cycles too, and a slow call of markEnd even counts as time of the function. So
+ * take the marks out of this object before the loop, and let the loop run nothing else. By measurement, an iteration
+ * took 11% more cycles when the loop read the marks as properties, and 43% more after the same loop had also run
+ * GcChecks
  */
-export type CyclesRounds = Pick<Rdtsc, 'mark0' | 'mark1'> & {
+export type CyclesRounds = Pick<Rdtsc, 'markStart' | 'markEnd'> & {
   funcs: CalcPerformanceArgs['funcs']
   /** Whether another round is needed, because the time is not over. Call it after every round, because it counts them */
   isRoundNeeded: () => boolean
@@ -22,7 +23,7 @@ export function createCyclesRounds(
   funcs: CalcPerformanceArgs['funcs'],
   time: number,
 ): CyclesRounds {
-  const { mark0, mark1 } = counter
+  const { markStart, markEnd } = counter
   let roundsCount = 0
   // The number of rounds after which isRoundNeeded reads the clock
   let clockRoundsCount = 1
@@ -62,5 +63,5 @@ export function createCyclesRounds(
     }
   }
 
-  return { funcs, mark0, mark1, isRoundNeeded, getMeasurement }
+  return { funcs, markStart, markEnd, isRoundNeeded, getMeasurement }
 }

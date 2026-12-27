@@ -6,6 +6,7 @@ import { calcPerformanceAsync } from './calcPerformanceAsync'
 import { setGcToolsDefault } from './gcToolsDefault'
 import { getGcToolsNative } from './getGcToolsNative'
 import { rdtscNative } from './rdtscNative'
+import { runInRealtimePriority } from './runInRealtimePriority'
 
 describe('calcPerformance, calcPerformanceAsync', () => {
   beforeAll(() => {
@@ -82,7 +83,7 @@ describe('calcPerformance, calcPerformanceAsync', () => {
 
   // The limit catches a call that never returns
   it('variants', { timeout: 120000 }, async () => {
-    await rdtscNative.runInRealtimePriority(
+    await runInRealtimePriority(
       testVariants({
         isAsync: [false, true],
         timeGc: [null, 10],

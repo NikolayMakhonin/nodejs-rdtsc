@@ -4,8 +4,8 @@ export { isWin, ThreadPriority, ProcessPriority } from './binding'
 
 export const {
   init,
-  mark0,
-  mark1,
+  markStart,
+  markEnd,
   minCycles,
   rdtsc,
   getThreadPriority,

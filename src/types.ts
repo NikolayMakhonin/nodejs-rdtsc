@@ -11,17 +11,16 @@ export type RunInRealtimePriority = {
 }
 
 /**
- * A counter that measures several functions in turn and keeps the fewest cycles of each. The caller calls mark0 before
- * and mark1 after every call of a function. The first pair of marks belongs to the first function, the next pair to the
- * second one, and after the last function the first one comes again
+ * A counter that measures several functions in turn and keeps the fewest cycles of each. The caller calls markStart
+ * before and markEnd after every call of a function. The first pair of marks belongs to the first function, the next
+ * pair to the second one, and after the last function the first one comes again
  */
 export type Rdtsc = {
   /** Starts a new measurement of funcsCount functions. Throws if funcsCount is not a positive integer */
   init: (funcsCount: number) => void
-  /** Marks the start of a call */
-  mark0: () => void
-  /** Marks the end of the call that began at the last mark0. Throws if init has never been called in this thread */
-  mark1: () => void
+  markStart: () => void
+  /** Measures the call that began at the last markStart. Throws if init has never been called in this thread */
+  markEnd: () => void
   /**
    * Returns, for each function, the fewest cycles that one of its calls has taken since init. Throws if no call of a
    * function has been measured since then
@@ -29,7 +28,8 @@ export type Rdtsc = {
   minCycles: () => bigint[]
   /** Returns the current value of the counter, whose unit and start differ from counter to counter */
   rdtsc: () => bigint
-  runInRealtimePriority: RunInRealtimePriority
+  /** A counter that cannot raise the priority leaves this out. Its measurements then run at the current priority */
+  runInRealtimePriority?: null | RunInRealtimePriority
 }
 
 /** Functions of the runtime for measuring garbage collection */
@@ -100,7 +100,7 @@ export type CalcPerformanceResult = {
   cycles: CalcPerformanceValues<bigint>
   /**
    * The bytes of memory, and the cycles split into those of the functions and those of garbage collection. It is null
-   * if timeGc is null, or if the runtime cannot measure memory, which isGcToolsSupported tells
+   * if timeGc is null, or if the runtime cannot measure memory, which canMeasureMemory tells
    */
   gc: null | CalcPerformanceGc
 }

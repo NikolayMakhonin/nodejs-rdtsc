@@ -34,9 +34,9 @@ const names = Object.keys(ThreadPriority)
 const name = Object.entries(ThreadPriority).find(([, value]) => value === priority)?.[0]
 ```
 
-### `isGcToolsSupported`
+### `isGcToolsSupported`, now `canMeasureMemory`
 
-This function now only answers. In version 6, its first call in Node.js also turned on the flag `--expose-gc` for the whole process, so every vm context that you created after it had the function `gc`. If your code takes `gc` from such a context, turn on the flag yourself first:
+`canMeasureMemory` takes the place of `isGcToolsSupported`, and it only answers. In version 6, the first call of `isGcToolsSupported` in Node.js also turned on the flag `--expose-gc` for the whole process, so every vm context that you created after it had the function `gc`. If your code takes `gc` from such a context, turn on the flag yourself first:
 
 ```ts
 v8.setFlagsFromString('--expose-gc')

@@ -2,8 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { rdtscJs } from './rdtscJs'
 
 describe('rdtscJs', () => {
-  const { init, mark0, mark1, minCycles, rdtsc, runInRealtimePriority } =
-    rdtscJs
+  const { init, markStart, markEnd, minCycles, rdtsc } = rdtscJs
   // The present time in milliseconds
   let time = 0
 
@@ -18,14 +17,14 @@ describe('rdtscJs', () => {
 
   /** Measures one call that takes the given number of milliseconds */
   function measureCall(callTime: number): void {
-    mark0()
+    markStart()
     time += callTime
-    mark1()
+    markEnd()
   }
 
   // Has to stay the first test, because the others call init, which has an effect until the next one
-  it('mark1 throws before the first init', () => {
-    expect(mark1).toThrow('[mark1] init has not been called')
+  it('markEnd throws before the first init', () => {
+    expect(markEnd).toThrow('[markEnd] init has not been called')
   })
 
   it.each([
@@ -74,10 +73,5 @@ describe('rdtscJs', () => {
     init(2)
     measureCall(1)
     expect(minCycles).toThrow('[minCycles] function 1 has not been measured')
-  })
-
-  it('runInRealtimePriority only calls func', () => {
-    const result = {}
-    expect(runInRealtimePriority(() => result)).toBe(result)
   })
 })

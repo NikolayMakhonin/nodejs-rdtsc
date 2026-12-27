@@ -2,13 +2,13 @@ import { createCyclesRounds, type CyclesRounds } from './createCyclesRounds'
 import { createGcChecks, type GcChecks } from './createGcChecks'
 import { getGcToolsDefault } from './gcToolsDefault'
 import { getRdtscDefault } from './rdtscDefault'
-import type { CalcPerformanceArgs, Rdtsc } from './types'
+import type { CalcPerformanceArgs, RunInRealtimePriority } from './types'
 import { validateCalcPerformanceArgs } from './validateCalcPerformanceArgs'
 
 /** The parts of a measurement that do not call the measured functions */
 export type PreparedMeasurement = {
-  /** The argument rdtsc, or the default counter */
-  counter: Rdtsc
+  /** Runs func at the highest priority that the counter gives, or at the current one if it gives none */
+  runInRealtimePriority: RunInRealtimePriority
   startCyclesRounds: () => CyclesRounds
   /** Returns null if the memory is not measured, because timeGc is null, or because the runtime cannot measure it */
   startGcChecks: () => null | GcChecks
@@ -33,5 +33,14 @@ export function prepareMeasurement(
       : createGcChecks(gcTools, funcs, timeGc)
   }
 
-  return { counter, startCyclesRounds, startGcChecks }
+  return {
+    runInRealtimePriority:
+      counter.runInRealtimePriority ?? runInCurrentPriority,
+    startCyclesRounds,
+    startGcChecks,
+  }
+}
+
+function runInCurrentPriority<T>(func: () => T): T {
+  return func()
 }

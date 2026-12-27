@@ -29,7 +29,10 @@ export const ProcessPriority = {
 type EnumOf<T> = T[keyof T]
 
 /** What binding.cc exports: the native members of Rdtsc and GcTools, and some of its own */
-type Binding = Pick<Rdtsc, 'init' | 'mark0' | 'mark1' | 'minCycles' | 'rdtsc'> &
+type Binding = Pick<
+  Rdtsc,
+  'init' | 'markStart' | 'markEnd' | 'minCycles' | 'rdtsc'
+> &
   Pick<
     GcTools,
     | 'bytesMark'

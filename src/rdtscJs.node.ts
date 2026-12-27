@@ -5,6 +5,6 @@ describe('rdtscJs', () => {
   it('size', async () => {
     expect(
       await calcMinifiedSize([new URL('./rdtscJs.ts', import.meta.url)]),
-    ).toBeLessThanOrEqual(669)
+    ).toBeLessThanOrEqual(628)
   })
 })

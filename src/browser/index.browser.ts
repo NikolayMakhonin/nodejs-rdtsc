@@ -8,7 +8,7 @@ describe('rdtsc/browser', () => {
       new Set([
         'calcPerformance',
         'calcPerformanceAsync',
-        'isGcToolsSupported',
+        'canMeasureMemory',
         'rdtscJs',
       ]),
     )
@@ -16,7 +16,7 @@ describe('rdtsc/browser', () => {
 
   it('measures nanoseconds by rdtscJs and measures no memory by default', () => {
     expect(getRdtscDefault()).toBe(entry.rdtscJs)
-    expect(entry.isGcToolsSupported()).toBe(false)
+    expect(entry.canMeasureMemory()).toBe(false)
 
     const CALL_TIME = 20
     const { cycles, gc } = entry.calcPerformance({
