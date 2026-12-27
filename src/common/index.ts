@@ -23,4 +23,5 @@ export type {
   CalcPerformanceResult,
   CalcPerformanceValues,
   CalcPerformanceGc,
+  Rdtsc,
 } from '../types'

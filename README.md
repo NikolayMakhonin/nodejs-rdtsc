@@ -72,7 +72,7 @@ const result = calcPerformance({
   timeGc: 1000,
   // The functions to measure; absoluteDiff and relativeDiff compare the others with the first one
   funcs: [func1, func2],
-  // Optional: the counter; by default the native one in Node, and one that reads performance.now() in browsers
+  // Optional: a counter of the type Rdtsc; by default the native one in Node, and one that reads performance.now() in browsers
   rdtsc: null,
 })
 ```
