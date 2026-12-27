@@ -32,9 +32,9 @@ function createGcToolsNative(): GcTools {
     const youngGcCountBefore = youngGcCount()
     gc({ type: 'minor' })
     if (youngGcCount() === youngGcCountBefore) {
-      // V8 runs a full collection instead when it has prepared one and the memory is far above its limit, which large
-      // typed arrays cause. After that, it runs young ones again
-      // see: https://github.com/nodejs/node/blob/v22.22.2/deps/v8/src/heap/heap.cc#L557-L563
+      // V8 runs a full collection instead when it has begun to prepare one, which large typed arrays cause. V8 of
+      // Node.js 22 does so only when the memory is also far above its limit. After that, it runs young ones again
+      // see: https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/heap/heap.cc#L646-L649
       gc({ type: 'minor' })
     }
     // Without a young collection the counters would stay as they were, and every call would read as keeping nothing

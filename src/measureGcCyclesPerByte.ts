@@ -1,3 +1,4 @@
+import * as v8 from 'v8'
 import type { GcTools } from './types'
 
 export type MeasureGcCyclesPerByteArgs = Pick<
@@ -12,10 +13,11 @@ export type MeasureGcCyclesPerByteArgs = Pick<
 
 /**
  * Measures the cycles that young garbage collections take per byte of new objects when the young generation has its
- * full size, 16 MB by default. V8 grows it to this size within seconds in a program that creates many objects. Until
- * then V8 collects more often, so a byte costs more. At the smallest size, 1 MB, it costs 5 to 12 times as much, by
- * measurement. The result does not depend on the size at the time of the call. It leaves out the copying of objects
- * that stay alive, because that depends on the program. The measurement takes some tenths of a second
+ * full size, by default 16 MB in Node.js 22, 64 MB in Node.js 24, and 32 MB in Node.js 26. V8 grows it to this size
+ * within seconds in a program that creates many objects and keeps some of them for a while. Until then V8 collects more
+ * often, so a byte costs more, by measurement 2 to 25 times as much at the smallest size, 1 MB. The result does not
+ * depend on the size at the time of the call. It leaves out the copying of objects that stay alive, because that
+ * depends on the program. The measurement takes some tenths of a second
  */
 export function measureGcCyclesPerByte({
   collectYoungGeneration,
@@ -24,14 +26,7 @@ export function measureGcCyclesPerByte({
   gcLastCycles,
   youngGcCount,
 }: MeasureGcCyclesPerByteArgs): number {
-  // With some flags, such as --gc-global, V8 runs no young collections, and the loop below would never end. This call
-  // throws then
-  collectYoungGeneration()
-
-  // V8 doubles the young generation when more bytes have survived its collections than it holds. In a program that
-  // creates many objects, this leads to the full size within seconds. Objects that all stay alive lead there at once
-  // see: https://github.com/nodejs/node/blob/v22.22.2/deps/v8/src/heap/heap.cc#L3855-L3876
-  sink.value = createObjects(LIVE_OBJECTS_COUNT)
+  growYoungGeneration(collectYoungGeneration)
 
   const values: number[] = []
   for (let i = 0; i < COLLECTIONS_COUNT; i++) {
@@ -44,11 +39,28 @@ export function measureGcCyclesPerByte({
     }
     values.push(gcLastCycles() / allocatedBytesSinceMark())
   }
-  // The median, because the first of these collections still copy the live objects from above, so they take hundreds of
-  // times more cycles per byte than the others
+  // The median, because other programs of the computer make single collections cost up to twice as much, by measurement
   values.sort((a, b) => (a > b ? 1 : a < b ? -1 : 0))
   // eslint-disable-next-line no-magic-numbers -- It takes the middle of the sorted values
   return values[COLLECTIONS_COUNT / 2]
+}
+
+// Brings the young generation to its full size. V8 makes it larger when more bytes have survived its collections than it
+// holds, so objects that all stay alive lead there
+// see: https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/heap/heap.cc#L3757-L3836
+function growYoungGeneration(collectYoungGeneration: () => void): void {
+  // V8 multiplies the size by this factor. With 2, its default, a million live objects led to only half of the full size
+  // in most runs of Node.js 24 and 26, by measurement
+  v8.setFlagsFromString('--semi-space-growth-factor=1000')
+  try {
+    sink.value = createObjects(LIVE_OBJECTS_COUNT)
+    // Both collections count the live objects as survived. With some flags, such as --gc-global, V8 runs no young
+    // collections, and the loop of the measurement would never end. These calls throw then
+    collectYoungGeneration()
+    collectYoungGeneration()
+  } finally {
+    v8.setFlagsFromString('--semi-space-growth-factor=2')
+  }
 }
 
 function createObjects(count: number): unknown[] {
@@ -59,11 +71,11 @@ function createObjects(count: number): unknown[] {
   return objects
 }
 
-// The medians of 40 collections deviated by 5 percent on a computer with a steady load, and those of 80, which take
-// twice the time, by 4 percent, by measurement
-const COLLECTIONS_COUNT = 40
-// 32 MB. By measurement, a quarter of these objects grew the young generation from 1 MB, its smallest size, to 8 MB,
-// and half of them to 16 MB, its full size by default
+// In 30 measurements each, the medians of 10 collections deviated by 8 percent in Node.js 24 and by 12 percent in
+// Node.js 26. The medians of 40, which take three times as long, deviated by 7 and 10 percent
+const COLLECTIONS_COUNT = 10
+// 32 MB. Two collections count them twice, as 64 MB. The young generation grows if this is more than it holds, and below
+// its full size it holds at most 32 MB, in Node.js 24
 const LIVE_OBJECTS_COUNT = 1_000_000
 // The objects of one call are alive together, and a collection copies what is alive. So there are few of them: with
 // 1000, the collections took a third more cycles, by measurement

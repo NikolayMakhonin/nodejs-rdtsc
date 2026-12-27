@@ -29,8 +29,8 @@ describe('getGcToolsNative', () => {
     const sink: { value: unknown } = { value: null }
     for (let i = 0; i < 300; i++) {
       // Two young collections move the array to the old generation, where only a full collection frees it. So the
-      // arrays pile up, and V8 has to run full collections. It ran 6 to 8 of them in place of a requested young one, by
-      // measurement
+      // arrays pile up, and V8 has to run full collections. It ran 6 to 8 of them in place of a requested young one in
+      // Node.js 22, and 60 to 75 in Node.js 26, by measurement
       sink.value = new Uint8Array(8 * 1024 * 1024)
       const youngGcCountBefore = youngGcCount()
       collectYoungGeneration()

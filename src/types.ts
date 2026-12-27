@@ -132,16 +132,17 @@ export type CalcPerformanceGc = {
    */
   uncollectedBytes: CalcPerformanceValues<number>
   /**
-   * Bytes that one call allocates directly in the old generation, as V8 does with the strings of fractional numbers,
-   * such as Math.random() + ''. allocatedBytes and memory do not include them, because they cost time in full
-   * collections, which are not measured
+   * Bytes that one call allocates directly in the old generation. V8 does this with the strings of fractional numbers,
+   * such as Math.random() + '', and with the objects of a function once it has learned that they live long.
+   * allocatedBytes and memory do not include these bytes, because they cost time in full collections, which are not
+   * measured
    */
   allocatedInOldGenerationBytes: CalcPerformanceValues<number>
   /**
    * Cost of young garbage collection per allocated byte, in cycles, in a program that has created many objects for some
-   * seconds. V8 has then grown the young generation to its full size, 16 MB by default. Before that, V8 collects more
-   * often, so a byte costs more. At the smallest size, 1 MB, it costs 5 to 12 times as much, by measurement. All results
-   * of a thread have the same value
+   * seconds. V8 has then grown the young generation to its full size, by default 16 MB in Node.js 22, 64 MB in
+   * Node.js 24, and 32 MB in Node.js 26. Before that, V8 collects more often, so a byte costs more, by measurement 2 to
+   * 25 times as much at the smallest size, 1 MB. All results of a thread have the same value
    */
   cyclesPerByte: number
 }

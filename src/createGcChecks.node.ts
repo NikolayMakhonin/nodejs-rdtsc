@@ -7,7 +7,7 @@ describe('createGcChecks', () => {
   it('size', async () => {
     expect(
       await calcMinifiedSize([new URL('./createGcChecks.ts', import.meta.url)]),
-    ).toBeLessThanOrEqual(1702)
+    ).toBeLessThanOrEqual(2037)
   })
 
   it('measures each kind of bytes of every function, without those of the empty function', () => {
@@ -80,8 +80,47 @@ describe('createGcChecks', () => {
     expect(gcChecks.getMeasurement().allocatedBytes).toStrictEqual([48, 8])
   })
 
+  it('all bytes of a function come from the same check, also if V8 begins to create its objects in another generation', () => {
+    function test(
+      callBefore: FakeCall,
+      callAfter: FakeCall,
+      expected: FakeCall,
+    ): void {
+      const { gcTools, createFunc } = createFakeHeap()
+      const gcChecks = createGcChecks(
+        gcTools,
+        [
+          createFunc([callBefore, callBefore, callBefore, callAfter]),
+          // Needs eight rounds, so the first function shows the bytes of callAfter five times
+          createFunc([600, 500, 400, 300, 200, 8].map(o => ({ allocated: o }))),
+        ],
+        0,
+      )
+      expect(runRounds(gcChecks)).toBe(8)
+      const bytes = gcChecks.getMeasurement()
+      expect({
+        allocated: bytes.allocatedBytes[0],
+        uncollected: bytes.uncollectedBytes[0],
+        allocatedInOldGeneration: bytes.allocatedInOldGenerationBytes[0],
+      }).toStrictEqual(expected)
+    }
+
+    const young = {
+      allocated: 32,
+      uncollected: 32,
+      allocatedInOldGeneration: 0,
+    }
+    const old = { allocated: 0, uncollected: 0, allocatedInOldGeneration: 32 }
+    // While V8 learns how long the objects of a function live, it creates a note of 16 bytes behind each of them
+    const youngWithNote = { ...young, allocated: 48 }
+    test(young, old, young)
+    test(old, young, young)
+    test(youngWithNote, old, old)
+    test(old, youngWithNote, old)
+  })
+
   it.each(['duringCall', 'atRequest'] as const)(
-    'a check with a full collection %s reads only the allocated bytes',
+    'a check with a full collection %s does not count',
     fullGc => {
       const { gcTools, createFunc } = createFakeHeap()
       const bytes = {
@@ -97,7 +136,7 @@ describe('createGcChecks', () => {
         bytes,
       ])
       const gcChecks = createGcChecks(gcTools, [func], 0)
-      // Only the checks 3, 5, and 6 read the bytes of the old generation
+      // Only the checks 3, 5, and 6 count
       expect(runRounds(gcChecks)).toBe(6)
       expect(gcChecks.getMeasurement()).toStrictEqual({
         allocatedBytes: [48],
@@ -144,40 +183,38 @@ describe('createGcChecks', () => {
   })
 
   it('throws at the 20th call of a function that has not shown its bytes', () => {
-    function test(calls: FakeCall[], expectedMessage: string): void {
+    function test(calls: FakeCall[], expectedReason: string): void {
       const { gcTools, createFunc } = createFakeHeap()
       const func = vi.fn(createFunc(calls))
       const gcChecks = createGcChecks(gcTools, [() => {}, func], 0)
-      expect(() => runRounds(gcChecks)).toThrow(new Error(expectedMessage))
+      expect(() => runRounds(gcChecks)).toThrow(
+        new Error(
+          `[checkEnd] the bytes of funcs[1] cannot be measured: ${expectedReason}`,
+        ),
+      )
       expect(func).toHaveBeenCalledTimes(20)
     }
 
     const NOT_REPEATED =
-      '20 calls never showed the same number twice in a row; a measured function has to do the same work on every call'
+      '20 calls never took the same bytes twice in a row; a measured function has to do the same work on every call'
     const ONLY_FULL_GC =
       'each of 20 calls caused a full collection; with timeGc null, calcPerformance measures only the cycles'
     const sizes = Array.from({ length: 20 }, (_, i) => i * 8)
     test(
       sizes.map(o => ({ allocated: o })),
-      `[checkEnd] allocatedBytes of funcs[1] cannot be measured: ${NOT_REPEATED}`,
+      NOT_REPEATED,
     )
     test(
       sizes.map(o => ({ uncollected: o })),
-      `[checkEnd] uncollectedBytes of funcs[1] cannot be measured: ${NOT_REPEATED}`,
+      NOT_REPEATED,
     )
     test(
       sizes.map(o => ({ allocatedInOldGeneration: o })),
-      `[checkEnd] allocatedInOldGenerationBytes of funcs[1] cannot be measured: ${NOT_REPEATED}`,
+      NOT_REPEATED,
     )
-    test(
-      [{ fullGc: 'duringCall' }],
-      `[checkEnd] uncollectedBytes of funcs[1] cannot be measured: ${ONLY_FULL_GC}`,
-    )
+    test([{ fullGc: 'duringCall' }], ONLY_FULL_GC)
     // One reading, which nothing can repeat
-    test(
-      [{}, { fullGc: 'duringCall' }],
-      `[checkEnd] uncollectedBytes of funcs[1] cannot be measured: ${NOT_REPEATED}`,
-    )
+    test([{}, { fullGc: 'duringCall' }], NOT_REPEATED)
   })
 
   it('measures a function that repeats its bytes only at the 20th call', () => {
@@ -204,7 +241,7 @@ describe('createGcChecks', () => {
     }
     const gcChecks = createGcChecks(gcToolsWithNoise, [() => {}], 0)
     expect(() => runRounds(gcChecks)).toThrow(
-      '[checkEnd] allocatedBytes of the empty function cannot be measured: 20 calls never showed',
+      '[checkEnd] the bytes of the empty function cannot be measured: 20 calls never took the same bytes',
     )
   })
 

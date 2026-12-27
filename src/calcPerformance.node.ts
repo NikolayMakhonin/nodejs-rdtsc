@@ -288,19 +288,20 @@ describe.each(CALCS)('%s in Node.js', (_, calc) => {
       timeGc: 300,
       funcs: [
         () => {
-          createObjects(100000)
+          createObjects(400_000)
         },
         () => {
-          createObjects(1000000)
+          createObjects(4_000_000)
         },
       ],
     })
     const bytes = result.gc!.allocatedBytes.values
     // Ten times as many of the same objects take ten times as many bytes
     expect(bytes[1] / bytes[0]).toBeCloseTo(10, 0)
-    // The young generation does not hold a million objects, so collections run inside every call of the second function
+    // Four million objects take 128 MB, and the young generation holds up to 64 MB, in Node.js 24. So collections run
+    // inside every call of the second function
     const collectionsCountBefore = youngGcCount()
-    createObjects(1000000)
+    createObjects(4_000_000)
     expect(youngGcCount()).toBeGreaterThan(collectionsCountBefore)
   })
 
@@ -339,6 +340,31 @@ describe.each(CALCS)('%s in Node.js', (_, calc) => {
     ])
   })
 
+  it('an object that a call keeps counts also if V8 begins to create it straight in the old generation', async () => {
+    const kept: unknown[] = []
+    function keepObject(): void {
+      kept.push({ value: 0 })
+    }
+    // These calls show V8 that the objects live long. In Node.js 24 and 26, it then moves their creation to the old
+    // generation while the memory is measured
+    for (let i = 0; i < 100_000; i++) {
+      keepObject()
+    }
+    const result = await calc({
+      rdtsc: rdtscNative,
+      time: 1,
+      timeGc: 300,
+      funcs: [keepObject],
+    })
+    expect(kept.length).toBeGreaterThan(100_000)
+    const { uncollectedBytes, allocatedInOldGenerationBytes } = result.gc!
+    // An object with one property has four fields of 8 bytes: map, properties, elements, and the property
+    expect(
+      uncollectedBytes.values[0] + allocatedInOldGenerationBytes.values[0],
+      inspect(result),
+    ).toBe(32)
+  })
+
   it('what V8 creates straight in the old generation counts in allocatedInOldGenerationBytes, not in uncollectedBytes', async () => {
     const result = await calc({
       rdtsc: rdtscNative,
@@ -375,7 +401,7 @@ describe.each(CALCS)('%s in Node.js', (_, calc) => {
         ],
       }),
     ).rejects.toThrow(
-      'uncollectedBytes of funcs[0] cannot be measured: each of 20 calls caused a full collection',
+      'the bytes of funcs[0] cannot be measured: each of 20 calls caused a full collection',
     )
   })
 
