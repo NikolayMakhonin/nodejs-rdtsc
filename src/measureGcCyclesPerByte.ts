@@ -1,10 +1,11 @@
-import * as v8 from 'v8'
 import type { GcTools } from './types'
 
 export type MeasureGcCyclesPerByteArgs = Pick<
   GcTools,
   'collectYoungGeneration' | 'bytesMark' | 'allocatedBytesSinceMark'
 > & {
+  /** Runs a full garbage collection */
+  collectAllGenerations: () => void
   /** Cycles of the last garbage collection */
   gcLastCycles: () => number
   /** Number of young garbage collections so far */
@@ -21,12 +22,18 @@ export type MeasureGcCyclesPerByteArgs = Pick<
  */
 export function measureGcCyclesPerByte({
   collectYoungGeneration,
+  collectAllGenerations,
   bytesMark,
   allocatedBytesSinceMark,
   gcLastCycles,
   youngGcCount,
 }: MeasureGcCyclesPerByteArgs): number {
   growYoungGeneration(collectYoungGeneration)
+  // V8 can be in the middle of marking its old objects, the first part of a full collection. During the marking, a young
+  // collection takes 2 to 6 times as long, by measurement. V8 also counts all objects as alive that the loop below
+  // stores in sink during it. Then it creates the later ones in the old generation, which made the price up to 1.9
+  // times as high. This full collection ends the marking, and V8 begins no new one until the old generation has grown
+  collectAllGenerations()
 
   const values: number[] = []
   for (let i = 0; i < COLLECTIONS_COUNT; i++) {
@@ -45,24 +52,26 @@ export function measureGcCyclesPerByte({
   return values[COLLECTIONS_COUNT / 2]
 }
 
-// Brings the young generation to its full size. V8 makes it larger when more bytes have survived its collections than it
-// holds, so objects that all stay alive lead there
+// Brings the young generation to its full size. V8 doubles it when more bytes have survived its collections than it
+// holds, so arrays that stay alive lead there step by step. V8 does not grow it while a program creates less than 1000
+// bytes per millisecond. After a wait of a minute, this held for the first 10 of these collections in Node.js 22, by
+// measurement
 // see: https://github.com/nodejs/node/blob/v26.15.1/deps/v8/src/heap/heap.cc#L3757-L3836
 function growYoungGeneration(collectYoungGeneration: () => void): void {
-  // V8 multiplies the size by this factor. With 2, its default, a million live objects led to only half of the full size
-  // in most runs of Node.js 24 and 26, by measurement
-  v8.setFlagsFromString('--semi-space-growth-factor=1000')
-  try {
-    sink.value = createObjects(LIVE_OBJECTS_COUNT)
-    // Both collections count the live objects as survived. With some flags, such as --gc-global, V8 runs no young
-    // collections, and the loop of the measurement would never end. These calls throw then
+  for (let i = 0; i < LIVE_ARRAYS_COUNT; i++) {
+    // Not small objects: when they always survive, V8 creates the later ones in the old generation, where they do not
+    // count as survived
+    const elements: unknown[] = []
+    elements.length = LIVE_ARRAY_LENGTH
+    sink.value = elements
+    // It counts the array as survived. With some flags, such as --gc-global, V8 runs no young collections, and the loop
+    // of the measurement would never end. This call throws then
     collectYoungGeneration()
-    collectYoungGeneration()
-  } finally {
-    v8.setFlagsFromString('--semi-space-growth-factor=2')
   }
 }
 
+// The objects come in an array, because V8 can decide to create them in the old generation. Then the memory of the
+// arrays still fills the young one, and the loop of the measurement ends. With single objects it hung, by measurement
 function createObjects(count: number): unknown[] {
   const objects: unknown[] = []
   for (let i = 0; i < count; i++) {
@@ -74,9 +83,10 @@ function createObjects(count: number): unknown[] {
 // In 30 measurements each, the medians of 10 collections deviated by 8 percent in Node.js 24 and by 12 percent in
 // Node.js 26. The medians of 40, which take three times as long, deviated by 7 and 10 percent
 const COLLECTIONS_COUNT = 10
-// 32 MB. Two collections count them twice, as 64 MB. The young generation grows if this is more than it holds, and below
-// its full size it holds at most 32 MB, in Node.js 24
-const LIVE_OBJECTS_COUNT = 1_000_000
+// From 1 MB to the full size, at most 22 arrays were needed, in Node.js 24 after a wait of a minute, by measurement
+const LIVE_ARRAYS_COUNT = 30
+// 4 MB
+const LIVE_ARRAY_LENGTH = 500_000
 // The objects of one call are alive together, and a collection copies what is alive. So there are few of them: with
 // 1000, the collections took a third more cycles, by measurement
 const GARBAGE_OBJECTS_COUNT = 100

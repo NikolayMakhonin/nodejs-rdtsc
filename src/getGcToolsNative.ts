@@ -51,6 +51,10 @@ function createGcToolsNative(): GcTools {
   function getCyclesPerByte(): number {
     cyclesPerByte ??= measureGcCyclesPerByte({
       collectYoungGeneration,
+      collectAllGenerations: () => {
+        // Without arguments, it runs a full collection
+        gc()
+      },
       bytesMark,
       allocatedBytesSinceMark,
       gcLastCycles,

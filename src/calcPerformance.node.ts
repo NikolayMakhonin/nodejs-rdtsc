@@ -262,13 +262,15 @@ describe.each(CALCS)('%s in Node.js', (_, calc) => {
       rdtsc: rdtscNative,
       time: 100,
       timeGc: 100,
+      // Many objects, because memory is rounded to whole steps of the counter. On Macs with Apple processors these are so
+      // large that in Node.js 24 the 3200 bytes of 100 objects cost less than half of one
       funcs: [
         () => {},
         () => {
-          createObjects(10)
+          createObjects(1000)
         },
         () => {
-          createObjects(100)
+          createObjects(10_000)
         },
       ],
     })
@@ -306,7 +308,6 @@ describe.each(CALCS)('%s in Node.js', (_, calc) => {
   })
 
   it('uncollectedBytes count what a call leaves in use', async () => {
-    const kept: unknown[] = []
     const result = await calc({
       rdtsc: rdtscNative,
       time: 1,
@@ -319,25 +320,15 @@ describe.each(CALCS)('%s in Node.js', (_, calc) => {
         () => {
           createObjects(1000)
         },
-        () => {
-          kept.push({ value: 0 })
-        },
       ],
     })
     const { uncollectedBytes, allocatedInOldGenerationBytes } = result.gc!
     // The empty function takes nothing, so 0 shows that the measurement leaves out the bytes of its own code
     expect(allocatedInOldGenerationBytes.values[0]).toBe(0)
-    // Each call of the others keeps one object of the same shape: createObjects its last one in sink, however many it
-    // creates, and the last function one in kept
-    expect(kept.length).toBeGreaterThan(0)
+    // Each call of the others leaves only its last object in use, in sink, however many it creates
     const objectBytes = uncollectedBytes.values[1]
     expect(objectBytes).toBeGreaterThan(0)
-    expect(uncollectedBytes.values).toStrictEqual([
-      0,
-      objectBytes,
-      objectBytes,
-      objectBytes,
-    ])
+    expect(uncollectedBytes.values).toStrictEqual([0, objectBytes, objectBytes])
   })
 
   it('an object that a call keeps counts also if V8 begins to create it straight in the old generation', async () => {

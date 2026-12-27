@@ -1,6 +1,6 @@
+import { runInNewContext } from 'vm'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { calcMinifiedSize } from './-test/calcMinifiedSize'
-import { runInNewContext } from 'vm'
 import * as binding from './binding'
 import {
   getProcessPriority,
@@ -92,7 +92,8 @@ describe('runInRealtimePriority', () => {
       )
       expectRaised()
       rejected.reject(new Error('rejection'))
-      await expect(resultRejected).rejects.toThrow('rejection')
+      // The property rejects calls a function that it gets, and outside of Windows the result can be one
+      await expect(async () => resultRejected).rejects.toThrow('rejection')
       expectRestored()
     }
 

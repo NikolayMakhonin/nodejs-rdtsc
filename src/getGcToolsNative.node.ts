@@ -10,7 +10,7 @@ describe('getGcToolsNative', () => {
       await calcMinifiedSize([
         new URL('./getGcToolsNative.ts', import.meta.url),
       ]),
-    ).toBeLessThanOrEqual(923)
+    ).toBeLessThanOrEqual(955)
   })
 
   it('returns the same tools at each call', () => {
