@@ -1,6 +1,5 @@
 import { inspect } from 'util'
 import * as vm from 'vm'
-import { calcMinifiedSize } from '@flemist/simple-utils/node'
 import {
   afterEach,
   beforeAll,
@@ -10,6 +9,7 @@ import {
   it,
   vi,
 } from 'vitest'
+import { calcMinifiedSize } from './-test/calcMinifiedSize'
 import { youngGcCount } from './binding'
 import { calcPerformance } from './calcPerformance'
 import { calcPerformanceAsync } from './calcPerformanceAsync'

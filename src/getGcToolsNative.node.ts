@@ -1,6 +1,6 @@
 import * as v8 from 'v8'
-import { calcMinifiedSize } from '@flemist/simple-utils/node'
 import { describe, expect, it } from 'vitest'
+import { calcMinifiedSize } from './-test/calcMinifiedSize'
 import { youngGcCount } from './binding'
 import { getGcToolsNative } from './getGcToolsNative'
 

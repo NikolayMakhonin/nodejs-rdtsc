@@ -1,5 +1,5 @@
-import { calcMinifiedSize } from '@flemist/simple-utils/node'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { calcMinifiedSize } from './-test/calcMinifiedSize'
 import { createCyclesRounds, type CyclesRounds } from './createCyclesRounds'
 import type { Rdtsc } from './types'
 

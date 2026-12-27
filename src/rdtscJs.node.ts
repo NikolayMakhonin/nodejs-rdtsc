@@ -1,5 +1,5 @@
-import { calcMinifiedSize } from '@flemist/simple-utils/node'
 import { describe, expect, it } from 'vitest'
+import { calcMinifiedSize } from './-test/calcMinifiedSize'
 
 describe('rdtscJs', () => {
   it('size', async () => {

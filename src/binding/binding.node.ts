@@ -1,11 +1,11 @@
 import { execFile } from 'child_process'
 import { once } from 'events'
 import * as os from 'os'
+import { setTimeout as delay } from 'timers/promises'
 import { promisify } from 'util'
 import { Worker } from 'worker_threads'
-import { delay } from '@flemist/simple-utils'
-import { calcMinifiedSize } from '@flemist/simple-utils/node'
 import { describe, expect, expectTypeOf, it } from 'vitest'
+import { calcMinifiedSize } from '../-test/calcMinifiedSize'
 import {
   getProcessPriority,
   getThreadPriority,

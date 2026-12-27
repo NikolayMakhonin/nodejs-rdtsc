@@ -1,5 +1,5 @@
-import { calcMinifiedSize } from '@flemist/simple-utils/node'
 import { describe, expect, it, vi } from 'vitest'
+import { calcMinifiedSize } from './-test/calcMinifiedSize'
 import { setGcToolsDefault } from './gcToolsDefault'
 import { prepareMeasurement } from './prepareMeasurement'
 import { setRdtscDefault } from './rdtscDefault'

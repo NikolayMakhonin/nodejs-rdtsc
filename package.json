@@ -116,7 +116,6 @@
   "devDependencies": {
     "@eslint/compat": "2.1.1",
     "@eslint/js": "10.0.1",
-    "@flemist/simple-utils": "file:./tmp/modules/simple-utils",
     "@flemist/test-variants": "5.0.18",
     "@types/node": "24.13.3",
     "@typescript/native": "npm:typescript@7.0.2",

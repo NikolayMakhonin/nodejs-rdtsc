@@ -1,14 +1,12 @@
 name: Test
 'on':
   workflow_dispatch:
-# The runners cannot install @flemist/simple-utils, which package.json takes from a folder of my computer.
-# Turn these triggers on again when package.json takes its published version
-#  push:
-#    branches:
-#      - 'master'
-#  pull_request:
-#    branches:
-#      - 'master'
+  push:
+    branches:
+      - 'master'
+  pull_request:
+    branches:
+      - 'master'
 
 jobs:
   test:

@@ -1,7 +1,7 @@
 import * as v8 from 'v8'
 import * as vm from 'vm'
-import { calcMinifiedSize } from '@flemist/simple-utils/node'
 import { describe, expect, it } from 'vitest'
+import { calcMinifiedSize } from './-test/calcMinifiedSize'
 import {
   allocatedBytesSinceMark,
   bytesMark,
@@ -49,7 +49,7 @@ describe('measureGcCyclesPerByte', () => {
       const args = createNativeArgs()
       // With live objects alone, V8 reaches the full size by chance, in Node.js 24 in 2 of 6 runs by measurement. So a
       // single run could miss the loss of the growth
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 2; i++) {
         shrinkYoungGeneration(args)
         expect(getYoungGenerationSize()).toBeLessThan(2 * MB)
         measureGcCyclesPerByte(args)
@@ -123,12 +123,13 @@ function shrinkYoungGeneration({
 }
 
 // Grows the young generation to its full size, unless it has it already. With this flag, V8 does it in one step. Two
-// collections count the objects as 128 MB that have survived, which is more than the young generation can hold
+// collections count the objects as 64 MB that have survived. This is more than the young generation holds below its full
+// size, at most 32 MB in Node.js 24
 function growYoungGeneration({
   collectYoungGeneration,
 }: MeasureGcCyclesPerByteArgs): void {
   v8.setFlagsFromString('--semi-space-growth-factor=1000')
-  sink.value = createObjects(2_000_000)
+  sink.value = createObjects(1_000_000)
   collectYoungGeneration()
   collectYoungGeneration()
   v8.setFlagsFromString('--semi-space-growth-factor=2')

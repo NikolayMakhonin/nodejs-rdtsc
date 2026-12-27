@@ -1,5 +1,5 @@
-import { calcMinifiedSize } from '@flemist/simple-utils/node'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { calcMinifiedSize } from './-test/calcMinifiedSize'
 import { runInNewContext } from 'vm'
 import * as binding from './binding'
 import {

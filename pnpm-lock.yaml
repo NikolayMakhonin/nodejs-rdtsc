@@ -17,9 +17,6 @@ importers:
       '@eslint/js':
         specifier: 10.0.1
         version: 10.0.1(eslint@10.14.0)
-      '@flemist/simple-utils':
-        specifier: file:./tmp/modules/simple-utils
-        version: file:tmp/modules/simple-utils(@types/node@24.13.3)(vite@8.0.14(@types/node@24.13.3)(yaml@2.9.1))(yaml@2.9.1)
       '@flemist/test-variants':
         specifier: 5.0.18
         version: 5.0.18(@types/node@24.13.3)(yaml@2.9.1)
@@ -241,21 +238,8 @@ packages:
     resolution: {integrity: sha512-AjltpZkoPTqQHAUO7HoQAiq2u9Ep4/ShEvpZH8vFDQuRwIqfgiNtaaOQ5JqpJxoDUgMT3JqT/KS3jLcyHeIJ/g==}
     engines: {node: '>=20'}
 
-  '@flemist/simple-utils@file:tmp/modules/simple-utils':
-    resolution: {directory: tmp/modules/simple-utils, type: directory}
-    engines: {node: '>=20'}
-    peerDependencies:
-      vite: '>=6.0.0'
-    peerDependenciesMeta:
-      vite:
-        optional: true
-
   '@flemist/test-variants@5.0.18':
     resolution: {integrity: sha512-a29P/UMDiB1E54bQ75Jplp0RHJghpszC3UsKaKH9aole7u3EweV/SAJjzj68Pk8B0fCiXsMTEEsaLqZkRNKyAw==}
-    engines: {node: '>=20'}
-
-  '@flemist/test-variants@file:tmp/modules/simple-utils/tmp/modules/test-variants':
-    resolution: {directory: tmp/modules/simple-utils/tmp/modules/test-variants, type: directory}
     engines: {node: '>=20'}
 
   '@flemist/time-controller@1.0.4':
@@ -2173,29 +2157,6 @@ snapshots:
       - tsx
       - yaml
 
-  '@flemist/simple-utils@file:tmp/modules/simple-utils(@types/node@24.13.3)(vite@8.0.14(@types/node@24.13.3)(yaml@2.9.1))(yaml@2.9.1)':
-    dependencies:
-      '@flemist/abort-controller-fast': 1.0.0
-      '@flemist/pairing-heap': 1.0.0
-      '@flemist/test-variants': file:tmp/modules/simple-utils/tmp/modules/test-variants(@types/node@24.13.3)(yaml@2.9.1)
-      fflate: 0.8.3
-      picomatch: 4.0.5
-    optionalDependencies:
-      vite: 8.0.14(@types/node@24.13.3)(yaml@2.9.1)
-    transitivePeerDependencies:
-      - '@types/node'
-      - '@vitejs/devtools'
-      - esbuild
-      - jiti
-      - less
-      - sass
-      - sass-embedded
-      - stylus
-      - sugarss
-      - terser
-      - tsx
-      - yaml
-
   '@flemist/test-variants@5.0.18(@types/node@24.13.3)(yaml@2.9.1)':
     dependencies:
       '@flemist/abort-controller-fast': 1.0.0
@@ -2203,26 +2164,6 @@ snapshots:
       '@flemist/time-controller': 1.0.4
       '@flemist/time-limits': 2.0.4
       tslib: 2.8.1
-    transitivePeerDependencies:
-      - '@types/node'
-      - '@vitejs/devtools'
-      - esbuild
-      - jiti
-      - less
-      - sass
-      - sass-embedded
-      - stylus
-      - sugarss
-      - terser
-      - tsx
-      - yaml
-
-  '@flemist/test-variants@file:tmp/modules/simple-utils/tmp/modules/test-variants(@types/node@24.13.3)(yaml@2.9.1)':
-    dependencies:
-      '@flemist/abort-controller-fast': 1.0.0
-      '@flemist/simple-utils': 2.5.4(@types/node@24.13.3)(yaml@2.9.1)
-      '@flemist/time-controller': 1.0.4
-      '@flemist/time-limits': 2.0.4
     transitivePeerDependencies:
       - '@types/node'
       - '@vitejs/devtools'
