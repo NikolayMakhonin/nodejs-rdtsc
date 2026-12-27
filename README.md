@@ -4,11 +4,11 @@
 
 # Description
 
-**The most high resolution timing in NodeJs**
+**The highest resolution timing in Node.js**
 
-This module provides cross platform function rdtsc().
+This module provides the cross-platform function rdtsc(), which reads the counter of the processor, and calcPerformance(), which measures how many cycles and how much memory one call of a function takes
 
-On x86 processors rdtsc() returns the number of cycles of the time stamp counter of the processor since computer start, which the processor command [RDTSC (Read Time Stamp Counter)](https://en.wikipedia.org/wiki/Time_Stamp_Counter) reads. On processors since 2007 this counter runs at a fixed rate, the base frequency of the processor, whatever the current frequency of its cores, so its cycles measure time and equal the cycles of a core only while the core runs at the base frequency
+On x86 processors rdtsc() returns the number of cycles of the time stamp counter of the processor since computer start, which the processor instruction [RDTSC (Read Time Stamp Counter)](https://en.wikipedia.org/wiki/Time_Stamp_Counter) reads. On processors since 2007 this counter runs at a fixed rate, the base frequency of the processor, whatever the current frequency of its cores, so its cycles measure time and equal the cycles of a core only while the core runs at the base frequency
 
 On macOS rdtsc() returns `mach_absolute_time()`, and on 64-bit ARM processors the virtual counter of the system timer; both run at a fixed rate too, below the frequency of the processor
 
@@ -18,9 +18,9 @@ Notice: measure in one thread at a time: threads that measure in parallel take t
 
 # Verified environments
 
-Each major version is checked by its tests in the environments below; browsers are not checked. Older environments are not supported, and the install fails on processors other than x86 and 64-bit ARM. When a newer Node needs changes in rdtsc, its major version grows
+Each major version is checked by its tests in the environments below; browsers are not checked. Older environments are not supported, and the install fails on processors other than x86 and 64-bit ARM. When a newer Node.js needs changes in rdtsc, its major version grows
 
-- rdtsc 6: Node 22 (V8 12.4) on Linux, Windows, and macOS, each on x64 and arm64
+- rdtsc 6: Node.js 22 (V8 12.4) on Linux, Windows, and macOS, each on x64 and arm64
 
 rdtsc throws where it detects that something goes otherwise than in these environments, instead of giving numbers that cannot be trusted
 
@@ -47,7 +47,7 @@ console.log(rdtsc() - rdtsc()) // -540n: negative, because the second call reads
 
 Accuracy: +/- 4 cycles where the time stamp counter of the processor changes by 1 cycle. Some processors add several cycles to it at once, about every 10 ns: AMD Ryzen 7 PRO 6850U adds 27, so there every minimum that the counter measures is a multiple of 27 and the accuracy is +/- 27 cycles, as in the examples below, which come from this processor
 
-calcPerformance calls the functions in turn for `time` milliseconds and keeps the minimum cycles of one call of each. The first function is the base: `absoluteDiff` holds each other value minus its value, and `relativeDiff` each further `absoluteDiff` divided by the first one, where the first one is positive. In Node the time of the garbage collections during a call is left out of its cycles
+calcPerformance calls the functions in turn for `time` milliseconds and keeps the minimum cycles of one call of each. The first function is the base: `absoluteDiff` holds each other value minus its value, and `relativeDiff` each further `absoluteDiff` divided by the first one, where the first one is positive. In Node.js the time of the garbage collections during a call is left out of its cycles
 
 In browsers, the cycles are nanoseconds of `performance.now()`. Browsers move this clock in steps of 0.1 to 1 ms, or finer on pages with cross-origin isolation, and a call shorter than a step shows 0. So let each measured function repeat its work until it takes many steps
 
@@ -59,7 +59,7 @@ With `timeGc`, it then measures the memory. For `timeGc` more milliseconds, it c
 - `memory` - `allocatedBytes` times `cyclesPerByte`: the cycles of the young collections that the call causes
 - `logic` - the cycles of the call itself, so that `cycles` is `logic` plus `memory`
 
-`allocatedInOldGenerationBytes` has no price in `memory`, because these bytes burden the full collections, whose price is not measured. The memory can be measured in Node only: `canMeasureMemory()` tells whether it can, and where it cannot, `gc` is null. A measurement with `timeGc` throws where a value would be wrong, instead of giving it: under the young mark-sweep of V8 (`node --minor-ms`), for a function that causes a full collection in every call, for a function whose calls take different bytes, and where V8 counts its heap otherwise than in the verified environments. To force collections, the first measurement of the memory in Node turns on `--expose-gc` for the process, so `gc` also appears in the contexts created after it
+`allocatedInOldGenerationBytes` has no price in `memory`, because these bytes burden the full collections, whose price is not measured. The memory can be measured in Node.js only: `canMeasureMemory()` tells whether it can, and where it cannot, `gc` is null. A measurement with `timeGc` throws where a value would be wrong, instead of giving it: under the young mark-sweep of V8 (`node --minor-ms`), for a function that causes a full collection in every call, for a function whose calls take different bytes, and where V8 counts its heap otherwise than in the verified environments. To force collections, the first measurement of the memory in Node.js turns on `--expose-gc` for the process, so `gc` also appears in the contexts created after it
 
 ### Syntax
 
@@ -72,7 +72,7 @@ const result = calcPerformance({
   timeGc: 1000,
   // The functions to measure; absoluteDiff and relativeDiff compare the others with the first one
   funcs: [func1, func2],
-  // Optional: a counter of the type Rdtsc; by default the native one in Node, and one that reads performance.now() in browsers
+  // Optional: a counter of the type Rdtsc; by default the native one in Node.js, and one that reads performance.now() in browsers
   rdtsc: null,
 })
 ```

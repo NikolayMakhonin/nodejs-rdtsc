@@ -2,13 +2,7 @@
  * Runs func at the highest priority that the runtime can give, and returns its result. If func returns a promise, the
  * priority lasts until the promise settles
  */
-export type RunInRealtimePriority = {
-  // The second signature alone would infer the same types. The other two accept the type of the result at an async call,
-  // such as runInRealtimePriority<number>(async () => 1)
-  <T>(func: () => Promise<T>): Promise<T>
-  <T>(func: () => T): T
-  <T>(func: () => Promise<T> | T): Promise<T> | T
-}
+export type RunInRealtimePriority = <T>(func: () => T) => T
 
 /**
  * A counter that measures several functions in turn and keeps the fewest cycles of each. The caller calls markStart
